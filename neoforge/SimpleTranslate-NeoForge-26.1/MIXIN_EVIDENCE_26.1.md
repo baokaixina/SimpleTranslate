@@ -107,7 +107,7 @@ Dedicated test client `<designated-test-client>\neoforge\26.1`
 (`versions\neoforge-26.1.0.19-beta`, provisioned 2026-07-26 from the official
 `neoforge-26.1.0.19-beta-installer.jar --install-client`, vanilla 26.1
 jar SHA1-matched against piston-meta): PASS with world entry
-(`CodexTester … logged in with entity id 145`), no mixin errors, no crash
+(`[test player] … logged in with entity id 145`), no mixin errors, no crash
 reports, no SimpleTranslate ERROR lines. Optional-mod mixins are not runtime-exercised (the
 test client installs none of FTB/Iceberg/Wynntils).
 
@@ -117,7 +117,7 @@ ModDevGradle does not generate `simple_translate.refmap.json` for this
 Mojang-named runtime, so the stale config declaration was removed instead of
 shipping an inert placeholder. Clean build completed and
 `validation-refmap-rerun-2-20260728-055500.out.log` reached
-`CodexSmokeWorld` at 05:55:58 (`entity id 107`) with zero refmap warnings,
+`[test world]` at 05:55:58 (`entity id 107`) with zero refmap warnings,
 zero Mixin application failures, and no crash report. An immediately prior
 attempt initialized SimpleTranslate but hit a native `PalmInputTSF.dll` IME
 access violation before the main menu; the unchanged-JAR retry passed.

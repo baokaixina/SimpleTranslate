@@ -90,7 +90,7 @@ runs died before ready and were NOT accepted)
   `[1.21.2,1.21.3)`.
 - Client check 2026-07-27 05:51: script verdict
   `PASS: dedicated local test client reached world entry` — loopback smoke
-  server on 127.0.0.1:25835, `CodexTester joined the game` 05:51:44, orderly
+  server on 127.0.0.1:25835, `[test player] joined the game` 05:51:44, orderly
   stop with all chunks saved (script stops the server only after its
   post-entry audit). Deployed jar hash-identical in the client mods dir AND
   the temp version-dir.
@@ -111,6 +111,6 @@ This Mojang-named ModDevGradle target does not generate
 removed. The clean rebuilt JAR has SHA256
 `1B835428FE1A3D0A11CA2E57E6F622E12E75C83030A55D6EF669A549A8225DBE`.
 `validation-refmap-rerun-20260728-063500.out.log` deployed it to exact
-NeoForge `21.2.31` and entered `CodexSmokeWorld` at 06:36:17 (`entity id
+NeoForge `21.2.31` and entered `[test world]` at 06:36:17 (`entity id
 11`), with zero refmap warnings, zero Mixin application failures, and no
 crash report.

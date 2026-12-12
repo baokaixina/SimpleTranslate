@@ -5,7 +5,7 @@ Mojmap runtime), Java 21, mod 2.1.28. Vanilla evidence jar:
 `build/moddev/artifacts/neoforge-21.7.25-beta-merged.jar`. Runtime evidence:
 fresh client check 2026-07-26 23:23 on
 `<designated-test-client>\neoforge\1.21.7\versions\1.21.7-NeoForge` — script verdict
-`PASS: dedicated local test client reached world entry` (`CodexTester ...
+`PASS: dedicated local test client reached world entry` (`[test player] ...
 logged in with entity id 1` at 23:23:30 on the script's loopback smoke server,
 `joined the game`, orderly stop with all chunks saved). Deployed jar
 SHA256-identical to `build/libs/simple_translate-1.21.7-neoforge-2.1.28.jar`;
@@ -130,6 +130,6 @@ This Mojang-named ModDevGradle target does not generate
 removed. The clean rebuilt JAR has SHA256
 `1C799F770C4F18D49499CA94AD773425763CA487D1ABA029742B740FAB8AC264`.
 `validation-refmap-rerun-20260728-061400.out.log` deployed it to exact
-NeoForge `21.7.11-beta` and reached `CodexSmokeWorld` at 06:14:48 (`entity
+NeoForge `21.7.11-beta` and reached `[test world]` at 06:14:48 (`entity
 id 30`) with zero refmap warnings, zero Mixin application failures, and no
 crash report.

@@ -72,11 +72,11 @@ for the strings/shapes used by the bridge. Gated by
   byte-identical copy in
   `<designated-test-client>\neoforge\1.21\versions\1.21-NeoForge\mods` AND in the temp
   version-dir the launcher actually loads
-  (`codex-mc-test-clients\version-dirs\neoforge-1.21-NeoForge\mods`).
+  (`[test clients]\version-dirs\neoforge-1.21-NeoForge\mods`).
   Zero source files newer than the jar (newest source 09:17:37).
 - Launch 09:25:53 → world entry on the script's loopback smoke server
   (`st-local-smoke-server-1.21-72c41d4c…\logs\latest.log`:
-  `CodexTester joined the game` 09:26:03, orderly `Stopping the server`
+  `[test player] joined the game` 09:26:03, orderly `Stopping the server`
   09:26:10 with all chunks saved — the script stops the server only after its
   post-entry audit).
 - `debug.log`: 22 distinct simple_translate mixins applied, zero
@@ -92,6 +92,6 @@ This Mojang-named ModDevGradle target does not generate
 removed. The clean rebuilt JAR has SHA256
 `C3C7406ACA8EDCCD24AAF5AFA961D108E6A1B11BCDECD6EC279755146971019F`.
 `validation-refmap-rerun-20260728-063850.out.log` deployed it to exact
-NeoForge `21.0.167` and reached `CodexSmokeWorld` at 06:39:50 (`entity id
+NeoForge `21.0.167` and reached `[test world]` at 06:39:50 (`entity id
 23`), with zero SimpleTranslate refmap warnings, zero SimpleTranslate Mixin
 application failures, and no crash report.

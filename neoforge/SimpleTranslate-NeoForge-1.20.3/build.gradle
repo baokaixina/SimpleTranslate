@@ -63,6 +63,8 @@ configurations.configureEach {
     }
 }
 
+jarJar { enable() }
+
 def replaceProperties = [
         minecraft_version       : minecraft_version,
         minecraft_version_range : minecraft_version_range,
@@ -91,7 +93,11 @@ tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
 }
 
+// The normal download needs the nested MixinExtras runtime.
+tasks.named('jarJar') { archiveClassifier.set('') }
+
 jar {
+    archiveClassifier.set('slim')
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
     manifest {
         attributes([

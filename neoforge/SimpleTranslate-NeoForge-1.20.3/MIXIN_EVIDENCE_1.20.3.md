@@ -78,5 +78,5 @@ Runtime status: first-ever client check 2026-07-26 (see
   `simple_translate-1.20.3-neoforge-2.1.28.jar`, SHA-256
   `68D6C22492BCF18500C54B23923E73A0DEE56172F2FD8C70DBEBA4B263857591`.
 - Exact client `neoforge-20.3.8-beta` launched with the rebuilt JAR and entered
-  the local test world at 06:53:38 (CodexTester entity id 184). `latest.log`
+  the local test world at 06:53:38 ([test player] entity id 184). `latest.log`
   has no SimpleTranslate refmap lookup, Mixin error, or crash.

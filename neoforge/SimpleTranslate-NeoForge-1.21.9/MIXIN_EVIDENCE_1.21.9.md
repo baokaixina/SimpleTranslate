@@ -9,7 +9,7 @@ that jar; the full machine-generated audit (131 OK checks, zero unresolved) is
 `<workspace>\.analysis\nf-121c\verify_1219.txt`, produced by
 `.analysis\nf-121c\verify_mixins.py`. Runtime proof: dedicated client
 `<designated-test-client>\neoforge\1.21.9` (`1.21.9-NeoForge`), world entry PASS
-2026-07-26 23:19 (`CodexTester ... logged in with entity id 1`), zero mixin
+2026-07-26 23:19 (`[test player] ... logged in with entity id 1`), zero mixin
 injection errors, no crash reports.
 
 Mixin config: 31 client entries (28 vanilla incl. 4 accessors + 3 optional
@@ -89,5 +89,5 @@ The clean rebuilt JAR has SHA256
 The first post-build launch initialized SimpleTranslate but exited in native
 window startup before the menu (Windows fail-fast, no Mixin/Java failure).
 The unchanged-JAR retry `validation-refmap-rerun-2-20260728-060800.out.log`
-reached `CodexSmokeWorld` at 06:09:04 (`entity id 15`) with zero refmap
+reached `[test world]` at 06:09:04 (`entity id 15`) with zero refmap
 warnings, zero Mixin application failures, and no crash report.

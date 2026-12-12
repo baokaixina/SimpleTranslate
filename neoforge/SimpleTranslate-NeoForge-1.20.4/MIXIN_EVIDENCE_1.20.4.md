@@ -84,6 +84,6 @@ is the descriptor-exact `javap` audit above, not a live FTB session.
   `simple_translate-1.20.4-neoforge-2.1.28.jar`, SHA-256
   `EB121450DD90FB431F8ACEC0D019286094F4CBF408C0FE5A4A4B8DA0DC67094F`.
 - Exact client `neoforge-20.4.251` launched with the rebuilt JAR and entered
-  the local test world at 06:55:15 (CodexTester entity id 295). The current
+  the local test world at 06:55:15 ([test player] entity id 295). The current
   launch section contains no SimpleTranslate refmap lookup, Mixin error, or
   crash; unrelated installed content reports its own data/model errors.

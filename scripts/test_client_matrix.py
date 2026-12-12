@@ -1,5 +1,7 @@
 """Fast checks for the independently built ports. Run with python -m unittest discover -s scripts."""
+import json
 from pathlib import Path
+from zipfile import ZipFile
 import tempfile
 import unittest
 from check_release import targets, verify, inspect_jar
@@ -18,6 +20,40 @@ class ClientMatrixTests(unittest.TestCase):
             (folder / name).write_bytes(b"invalid")
             self.assertTrue(inspect_jar(folder / name, name))
             self.assertIn("Bad digest for " + name, verify(folder, expected))
+
+    def test_release_rejects_partial_fabric_classes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            source = folder / "src/main/java/demo/Helper.java"
+            source.parent.mkdir(parents=True)
+            source.touch()
+            jar = folder / "simple_translate-26.1.2-fabric-9.9.9.jar"
+            with ZipFile(jar, "w") as archive:
+                archive.writestr("META-INF/MANIFEST.MF", "Manifest-Version: 1.0")
+                archive.writestr("fabric.mod.json", json.dumps({
+                    "id": "simple_translate", "version": "9.9.9",
+                    "depends": {"fabricloader": ">=0.18.4", "minecraft": "26.1.2"},
+                    "entrypoints": {"client": ["demo.Client"], "modmenu": ["demo.Menu"]},
+                    "mixins": ["simple_translate.mixins.json"]
+                }))
+                archive.writestr("demo/Client.class", b"")
+            errors = inspect_jar(jar, jar.name, folder)
+            self.assertIn("Missing project class demo/Helper.class", errors)
+            self.assertTrue(any("demo/Menu.class" in error for error in errors))
+
+    def test_stale_module_cannot_enter_release(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            title = "# SimpleTranslate 9.9.9\n"
+            (root / "README.md").write_text(title)
+            notes = root / "docs/publishing/9.9.9/github-release-notes.md"
+            notes.parent.mkdir(parents=True)
+            notes.write_text(title)
+            module = root / "fabric/SimpleTranslate-Fabric-1.20.1"
+            module.mkdir(parents=True)
+            (module / "gradle.properties").write_text("minecraft_version=1.20.1\nmod_version=9.9.8\n")
+            with self.assertRaisesRegex(ValueError, "must use mod_version"):
+                targets(root)
 
     def test_render_contracts(self):
         for project in targets().values():

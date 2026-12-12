@@ -124,7 +124,11 @@ tasks.named("processResources").configure {
     dependsOn tasks.named("compileJava")
 }
 
+// The normal download needs the nested MixinExtras runtime.
+tasks.named('jarJar') { archiveClassifier.set('') }
+
 jar {
+    archiveClassifier.set('slim')
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
     manifest {
         attributes([
@@ -145,7 +149,7 @@ jar.finalizedBy("reobfJar")
 publishing {
     publications {
         mavenJava(MavenPublication) {
-            artifact jar
+            artifact tasks.named("jarJar")
         }
     }
 }

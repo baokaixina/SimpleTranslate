@@ -81,7 +81,7 @@ on the test client.
   AND the temp version-dir): verdict
   `PASS: dedicated local test client reached world entry` — Quick Play
   singleplayer, integrated server login
-  (`CodexTester[local:…] logged in with entity id 33`), chunks saved.
+  (`[test player][local:…] logged in with entity id 33`), chunks saved.
 - 22 mixins applied, zero injection errors, no crash reports, no
   `Failed to handle packet` / `Network Protocol` lines. Test client also runs
   sodium+iris (NeoForge 0.8.12 / 1.8.14-beta.1) — no interaction issues.
@@ -94,7 +94,7 @@ The Mojang-named ModDevGradle target produces no
 The clean rebuilt JAR has SHA256
 `F9CD3C173FD57E911EFF39AF222736CC6570047F4357B5189826CEDB0BFDF3B5`.
 `validation-refmap-rerun-20260728-064100.out.log` deployed it to exact
-NeoForge `21.1.243` and entered `CodexSmokeWorld` at 06:40:59 (`entity id
+NeoForge `21.1.243` and entered `[test world]` at 06:40:59 (`entity id
 33`) with zero SimpleTranslate refmap warnings, zero SimpleTranslate Mixin
 application failures, and no crash report. This client also loads Sodium/Iris;
 their independent refmap and missing-optional-integration warnings remain

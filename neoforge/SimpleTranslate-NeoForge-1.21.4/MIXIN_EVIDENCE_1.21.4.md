@@ -5,7 +5,7 @@ Mojmap runtime), Java 21, mod 2.1.28. Vanilla evidence jar:
 `build/moddev/artifacts/neoforge-21.4.157-merged.jar` (the exact NeoForge-patched,
 Mojmap-named compile artifact). Runtime evidence: fresh client check 2026-07-26
 22:29 on `<designated-test-client>\neoforge\1.21.4\versions\1.21.4-NeoForge` with Quick Play
-world entry (`CodexTester ... logged in with entity id 1`, world `CodexSmokeWorld`).
+world entry (`[test player] ... logged in with entity id 1`, world `[test world]`).
 
 `simple_translate.mixins.json` carries 30 client entries (byte-identical client
 list to the Fabric 1.21.4 donor), `injectors.defaultRequire=1`, plugin
@@ -105,6 +105,6 @@ This Mojang-named target does not generate `simple_translate.refmap.json`, so
 the stale Mixin-config declaration was removed. The clean rebuilt JAR has
 SHA256 `EFAB0D940B10EB11BC59B049284513FF372ED905F8B0DAB7CB44C8E55A66CBAB`.
 `validation-refmap-rerun-20260728-063250.out.log` deployed it to exact
-NeoForge `21.4.157` and reached `CodexSmokeWorld` at 06:31:39 (`entity id
+NeoForge `21.4.157` and reached `[test world]` at 06:31:39 (`entity id
 21`), with zero refmap warnings, zero Mixin application failures, and no
 crash report.

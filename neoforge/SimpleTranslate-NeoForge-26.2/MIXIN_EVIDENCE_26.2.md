@@ -68,9 +68,9 @@ Dedicated test client `<designated-test-client>\neoforge\26.2`
 `neoforge-26.2.0.32-beta-installer.jar --install-client`; vanilla 26.2 jar
 SHA1 `2dc72797acbc1b63fc16a11c4ac393605f453754` matched against piston-meta;
 asset index **32** downloaded from piston-meta with 470 new objects fetched on
-top of the index-30 store seeded from the 26.1 instance; CodexSmokeWorld save
+top of the index-30 store seeded from the 26.1 instance; [test world] save
 seeded from the 26.1 instance and upgraded by the 26.2 client on load):
-**PASS with world entry** 2026-07-27 07:30 (`CodexTester ... logged in with
+**PASS with world entry** 2026-07-27 07:30 (`[test player] ... logged in with
 entity id 107`), no mixin errors, no crash reports, no SimpleTranslate
 ERROR lines; the only ERROR lines are the offline test account's
 Yggdrasil/Realms/profile-keypair network failures. The refmap packaging
@@ -87,9 +87,9 @@ an inert file; the clean rebuilt jar and the exact-client rerun below are the
 post-fix evidence.
 
 Before that packaging correction, the exact dedicated client entered
-`CodexSmokeWorld` in `validation-world-k-20260728-053444.out.log` and the
+`[test world]` in `validation-world-k-20260728-053444.out.log` and the
 held visual check `validation-k-hold-20260728-053826.out.log`. The latter logged
-`CodexTester ... entity id 120` at 05:38:39, initialized both SimpleTranslate
+`[test player] ... entity id 120` at 05:38:39, initialized both SimpleTranslate
 client entry points, reached world entry, and ended automatically with PASS at
 05:44:40. The post-fix clean build (hash above) was then deployed by
 `validation-refmap-rerun-20260728-054830.out.log`; it reached the same world

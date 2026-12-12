@@ -68,7 +68,7 @@ because its deployed jar predated the 2026-07-26 09:19 build)
   (hash-identical afterwards in the client mods dir AND the temp
   version-dir) and returned
   `PASS: dedicated local test client reached world entry` — loopback smoke
-  server on 127.0.0.1:25792, `CodexTester joined the game` 05:54:33, orderly
+  server on 127.0.0.1:25792, `[test player] joined the game` 05:54:33, orderly
   stop with all chunks saved.
 - Runtime NeoForge 21.3.97 (same as compile target), 22 mixins applied, zero
   injection errors, zero `Failed to handle packet` / `Network Protocol`
@@ -83,6 +83,6 @@ The Mojang-named ModDevGradle target produces no
 The clean rebuilt JAR has SHA256
 `25B4B87CA1D32F1B373224A186CC12E0613076473C375D62A4326F3BC2DFD0F1`.
 `validation-refmap-rerun-20260728-063700.out.log` deployed it to exact
-NeoForge `21.3.97` and reached `CodexSmokeWorld` at 06:37:22 (`entity id
+NeoForge `21.3.97` and reached `[test world]` at 06:37:22 (`entity id
 33`) with zero refmap warnings, zero Mixin application failures, and no crash
 report.

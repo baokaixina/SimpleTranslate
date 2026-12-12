@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.2.2] - 2026-12-12
+
+修复快捷键模式下 HUD 持续请求翻译、Shift 展开物品提示后漏译、告示牌沿用旧译文等问题。改善 Minecraft 1.12.2 兼容性，修复 NeoForge 1.20.5 打包问题。
+
+Fixed repeated HUD requests in shortcut mode, missing lines in Shift-expanded tooltips and stale sign translations. Improved Minecraft 1.12.2 compatibility and fixed NeoForge 1.20.5 packaging.
+
+[详细修复说明 / Full release notes](docs/publishing/2.2.2/github-release-notes.md)
+
 ## [2.2.1] - 2026-09-04
 
 Item-tooltip translation fix for ten NeoForge builds.

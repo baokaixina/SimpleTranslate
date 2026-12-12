@@ -9,7 +9,7 @@ that jar; the machine-generated audit (131 OK checks, zero unresolved) is
 `<workspace>\.analysis\nf-121c\verify_12110.txt`, produced by
 `.analysis\nf-121c\verify_mixins.py`. Runtime proof: dedicated client
 `<designated-test-client>\neoforge\1.21.10` (`1.21.10-NeoForge`), world entry PASS
-2026-07-26 (see latest.log; `CodexTester` joined `CodexSmokeWorld`), zero
+2026-07-26 (see latest.log; `[test player]` joined `[test world]`), zero
 mixin injection errors, no crash reports.
 
 Mixin config: 31 client entries (28 vanilla incl. 4 accessors + 3 optional
@@ -113,6 +113,6 @@ This Mojang-named ModDevGradle target generates no
 removed. The clean rebuilt JAR has SHA256
 `53F679AD464713A77403AD49BA35228DF80D6E3612063A6DFE8055AC10B9AF69`.
 `validation-refmap-rerun-20260728-060000.out.log` deployed it to exact
-NeoForge `21.10.64` and entered `CodexSmokeWorld` at 06:00:55 (`entity id
+NeoForge `21.10.64` and entered `[test world]` at 06:00:55 (`entity id
 56`), with zero refmap warnings, zero Mixin application failures, and no
 crash report.

@@ -11,7 +11,7 @@ produced by `.analysis\nf-121c\verify_mixins.py` on 2026-07-26 23:27 and
 spot-re-run manually this session. Runtime proof: dedicated client
 `<designated-test-client>\neoforge\1.21.11` (`1.21.11-NeoForge`), Quick Play
 singleplayer world entry PASS 2026-07-27 05:37
-(`CodexTester[local:...] logged in with entity id 38`), zero mixin
+(`[test player][local:...] logged in with entity id 38`), zero mixin
 injection errors under `defaultRequire=1`, no crash reports, deployed jar
 SHA256-identical to `build/libs` at that time.
 
@@ -101,6 +101,6 @@ The Mojang-named ModDevGradle target does not generate
 The clean rebuilt JAR has SHA256
 `8CF47E787D3E90FB3B334C4D0BF14BE0E298715158CA6EC0B907AD427A01AC5F`.
 `validation-refmap-rerun-20260728-060130.out.log` deployed it to exact
-NeoForge `21.11.42` and reached `CodexSmokeWorld` at 06:02:27 (`entity id
+NeoForge `21.11.42` and reached `[test world]` at 06:02:27 (`entity id
 38`) with zero refmap warnings, zero Mixin application failures, and no crash
 report.

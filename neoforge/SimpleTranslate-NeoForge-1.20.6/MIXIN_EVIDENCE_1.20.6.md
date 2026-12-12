@@ -91,7 +91,7 @@ version (no entries), so no NeoForge access transformer is required.
   `simple_translate-1.20.6-neoforge-2.1.28.jar`, SHA-256
   `D07DE72B4F238BA145A2806DE7CD1CE9C06E246B9FF8A981D40396FF876E555C`.
 - Exact client `20.6.139` launched with the rebuilt JAR and entered the local
-  test world at 06:58:39 (CodexTester entity id 29). `latest.log` has no
+  test world at 06:58:39 ([test player] entity id 29). `latest.log` has no
   SimpleTranslate refmap lookup, Mixin error, or crash. The test-client API
   credential was rejected, and the normal Component-JSON passthrough fallback
   was observed without a client failure.

@@ -15,8 +15,8 @@ against the exact compile artifact
 `<designated-test-client>\forge\1.19.2forge` (Forge 43.5.2).
 
 Follow-up validation on 2026-07-28 deployed the non-sources jar to that exact
-client, created the isolated `CodexSmokeWorld`, and reached the world. The
-integrated server logged `CodexTester` with entity id 140, the client script
+client, created the isolated `[test world]`, and reached the world. The
+integrated server logged `[test player]` with entity id 140, the client script
 reported world-entry PASS, and the captured in-world screenshot is
 `validation-k-gui-pressed.png`. The 1.19.2 smoke helper now uses only its
 named smoke save (never a pre-existing user save), applies per-monitor DPI

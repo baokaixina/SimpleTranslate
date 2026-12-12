@@ -86,5 +86,5 @@ Runtime status: first-ever client check 2026-07-26 (see
   `B6BE532EE20CD7305A6EF9A738341B077A300FA24F536CBA4A2CD1F7445AADE3`.
   Its packaged `simple_translate.mixins.json` has no `refmap` entry.
 - Exact client `neoforge-20.2.93` launched with the rebuilt JAR and entered the
-  local test world at 07:09:31 (CodexTester entity id 148). `latest.log` has no
+  local test world at 07:09:31 ([test player] entity id 148). `latest.log` has no
   SimpleTranslate refmap lookup, Mixin error, or crash.

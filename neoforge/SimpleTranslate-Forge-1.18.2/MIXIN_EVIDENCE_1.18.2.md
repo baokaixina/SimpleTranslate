@@ -58,8 +58,8 @@ an undeclared second `mixinextras` mod.
 - `scripts/run-translation-fixtures.ps1`: passed.
 - The non-sources jar was deployed to the designated exact Forge 1.18.2 test
   client. It reached the main menu, loaded `Simple Translate Forge mod
-  initialized`, created the isolated `CodexSmokeWorld`, and entered it. The
-  server-side integrated-world log records `CodexTester` logging in with entity
+  initialized`, created the isolated `[test world]`, and entered it. The
+  server-side integrated-world log records `[test player]` logging in with entity
   id 195. The client script reported `PASS: dedicated local test client
   reached world entry` and found no new crash report.
 

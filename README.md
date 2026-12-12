@@ -1,4 +1,6 @@
-# SimpleTranslate 2.2.1
+# SimpleTranslate 2.2.2
+
+[2.2.2 修复说明 / Release notes](docs/publishing/2.2.2/github-release-notes.md)
 
 **语言 / Language:** [中文](#中文) | [English](#english)
 

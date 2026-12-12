@@ -64,7 +64,7 @@ Clean ForgeGradle build passed on 2026-07-28. Its deployable JAR SHA-256 is
 It was deployed to the designated exact Forge `14.23.5.2795` + Java 8 client
 with FTBLib, FTB Quests, Item Filters, MixinBooter, and OptiFine installed.
 The client reached the main menu and entered `Space Expedition to EPIC 204`
-as `CodexTester` (entity id 82); no new crash report, `Mixin apply`,
+as `[test player]` (entity id 82); no new crash report, `Mixin apply`,
 `InvalidMixin`, or `FtbTextFieldMixin` failure appeared in `latest.log`.
 
 ## Fixes required by the runtime sessions
@@ -158,7 +158,7 @@ Notes:
   `F50A4BCD76D56044D0D69E79EE99C467A419ABADCA5B05F4FBB6B8302ECD9A41`.
 - Deployed that JAR to the exact Forge `14.23.5.2795` + Java 8 test client.
   The client reached `Space Expedition to EPIC 204` at 07:41:42 as
-  CodexTester (entity id 82), with FTB Library, FTB Quests, Item Filters,
+  [test player] (entity id 82), with FTB Library, FTB Quests, Item Filters,
   MixinBooter and OptiFine present. The current `latest.log` has no
   SimpleTranslate Mixin failure or crash.
 
@@ -190,7 +190,7 @@ Notes:
   `1DAEF7513FCF10EC32425F5801B7A1DB51C32FC5A4C1485DB89260C4AE0093DD`.
   It was hash-matched into the exact Forge `14.23.5.2795` + Java 8 client.
   That client reached main-menu readiness and entered `Space Expedition to
-  EPIC 204` as CodexTester (entity id 82) at 09:23:51. `latest.log` had no
+  EPIC 204` as [test player] (entity id 82) at 09:23:51. `latest.log` had no
   SimpleTranslate/Mixin fatal or error entry and no new crash report was
   created; the older crash reports in the instance predate this run.
 
@@ -485,7 +485,7 @@ product and runtime result.
 - The same JAR hash was deployed into the isolated designated client using
   Minecraft 1.12.2, Forge 14.23.5.2795, OptiFine E3, MixinBooter 9.4, FTBLib
   5.4.7.2, and FTB Quests 1202.9.0.15. The client loaded all 9 mods, started
-  the integrated server, and `CodexTester` entered the existing save at
+  the integrated server, and `[test player]` entered the existing save at
   12:29:46. The rotated exact-session log
   `logs/debug-1.log.gz` has SHA-256
   `E050C794A78FEFF263D5FE2F5501737E9C0F50CDC40FE467B2D05EEBB772E3EC`

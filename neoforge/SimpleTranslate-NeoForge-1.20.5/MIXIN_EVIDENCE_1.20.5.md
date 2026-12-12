@@ -21,7 +21,7 @@ Evidence sources:
    `<designated-test-client>\neoforge\1.20.5` (`1.20.5-NeoForge`, NeoForge
    20.5.21-beta), session 2026-07-26 09:24:00–09:24:18, jar SHA256
    `ECB427EA...43CF830` identical in `build/libs` and the deployed mods
-   folder; Quick Play world `CodexSmokeWorld` entered (chunks saved
+   folder; Quick Play world `[test world]` entered (chunks saved
    09:24:18); no crash reports. `debug.log` records 22 of 28 config entries
    applied with `injectors.defaultRequire=1` and zero injection errors.
 2. **`javap -p -s` against `client-1.20.5-20240423.152201-srg.jar`**
@@ -87,5 +87,5 @@ documented non-difference, not a missing adaptation.
   `simple_translate-1.20.5-neoforge-2.1.28.jar`, SHA-256
   `D5131C0B4B40221C8AFBFB98648E6751BD996CBA804AAEEF3397145FCAE5047B`.
 - Exact client `20.5.21-beta` launched with the rebuilt JAR and entered the
-  local test world at 06:56:51 (CodexTester entity id 34). `latest.log` has no
+  local test world at 06:56:51 ([test player] entity id 34). `latest.log` has no
   SimpleTranslate refmap lookup, Mixin error, or crash.

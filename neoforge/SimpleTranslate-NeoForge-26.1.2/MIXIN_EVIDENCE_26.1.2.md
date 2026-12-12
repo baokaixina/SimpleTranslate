@@ -91,7 +91,7 @@ index 30 + smoke save seeded from the 26.1 instance): first launch died with
 `EXCEPTION_ACCESS_VIOLATION` in `PalmInputTSF.dll` (third-party Windows IME
 TSF hook, native crash outside the JVM while the desktop IME was in active
 use — environmental, mod loaded cleanly before it). Immediate retry:
-**PASS with world entry** 2026-07-27 06:59 (`CodexTester ... logged in with
+**PASS with world entry** 2026-07-27 06:59 (`[test player] ... logged in with
 entity id 107`), no mixin errors, no crash reports, no SimpleTranslate ERROR
 lines; only offline-account Yggdrasil/Realms network errors. Optional-mod
 mixins are not runtime-exercised (no FTB/Iceberg/Wynntils installed).
@@ -102,5 +102,5 @@ Because this Mojang-named ModDevGradle target does not generate
 `simple_translate.refmap.json`, its stale Mixin-config declaration was
 removed. The clean rebuilt jar was deployed by
 `validation-refmap-rerun-20260728-055800.out.log`; exact NeoForge `26.1.2.86`
-entered `CodexSmokeWorld` at 05:58:08 (`entity id 107`) with zero refmap
+entered `[test world]` at 05:58:08 (`entity id 107`) with zero refmap
 warnings, zero Mixin application failures, and no crash report.

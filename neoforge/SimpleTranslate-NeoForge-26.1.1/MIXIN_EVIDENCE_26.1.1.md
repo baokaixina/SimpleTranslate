@@ -94,9 +94,9 @@ Dedicated test client `<designated-test-client>\neoforge\26.1.1`
 (`versions\neoforge-26.1.1.15-beta`, provisioned 2026-07-27 from the official
 `neoforge-26.1.1.15-beta-installer.jar --install-client`; vanilla 26.1.1 jar
 SHA1 `377031a9e733ba8ab4d355959a8f6fb8eb707556` matched against piston-meta;
-asset index 30 + objects seeded from the 26.1 instance; CodexSmokeWorld save
+asset index 30 + objects seeded from the 26.1 instance; [test world] save
 seeded from the 26.1 instance): **PASS with world entry** 2026-07-27 06:47
-(`CodexTester ... logged in with entity id 107`), no mixin errors, no crash
+(`[test player] ... logged in with entity id 107`), no mixin errors, no crash
 reports, no SimpleTranslate ERROR lines; the only ERROR lines are the offline
 test account's Yggdrasil/Realms network failures. Optional-mod mixins are not
 runtime-exercised (the test client installs none of FTB/Iceberg/Wynntils).
@@ -106,6 +106,6 @@ runtime-exercised (the test client installs none of FTB/Iceberg/Wynntils).
 The Mojang-named ModDevGradle runtime does not generate a refmap. The stale
 `simple_translate.refmap.json` declaration was removed, then a clean build
 was deployed by `validation-refmap-rerun-20260728-055700.out.log`. The exact
-NeoForge `26.1.1.15-beta` client reached `CodexSmokeWorld` at 05:57:07
+NeoForge `26.1.1.15-beta` client reached `[test world]` at 05:57:07
 (`entity id 115`) with zero refmap warnings, zero Mixin application failures,
 and no crash report.

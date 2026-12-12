@@ -13,7 +13,7 @@ the same jars were independently verified by the NeoForge 1.20.1 sibling audit
 (`.analysis/`, NF-120A 2026-07-26), including `ftb-library-forge-2001.2.6.jar`
 for the older 2001.x series. Audit date: 2026-07-26; re-verified 2026-07-27
 (fresh logic checks, fixtures, clean build, and a new `-EnterWorld` client
-check: PASS with world entry, `CodexTester ... logged in with entity id 186`,
+check: PASS with world entry, `[test player] ... logged in with entity id 186`,
 23 mixins applied, zero mixin warnings, no crash reports, deployed-jar SHA-256
 identical to `build/libs`). Runtime smoke client:
 `<designated-test-client>\forge\1.20.1forge` (Forge 47.4.20 per PCL `CardValue1`).

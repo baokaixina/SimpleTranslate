@@ -5,7 +5,7 @@ Mojmap runtime), Java 21, mod 2.1.28. Vanilla evidence jar:
 `build/moddev/artifacts/neoforge-21.5.97-merged.jar`. Runtime evidence: fresh
 client check 2026-07-26 22:37 on
 `<designated-test-client>\neoforge\1.21.5\versions\1.21.5-NeoForge` with Quick Play world
-entry into `CodexSmokeWorld` (script PASS; chunks saved on exit).
+entry into `[test world]` (script PASS; chunks saved on exit).
 
 `simple_translate.mixins.json`: 30 client entries, byte-identical client list
 to the Fabric 1.21.5 donor, `defaultRequire=1`, plugin-gated compat trio.
@@ -107,6 +107,6 @@ This Mojang-named ModDevGradle target does not generate
 removed. The clean rebuilt JAR has SHA256
 `6E94E0AE4DE485DDA21AF3CF941EAD607578AF6FFB9D71052664926FFC10216A`.
 `validation-refmap-rerun-20260728-063350.out.log` deployed it to exact
-NeoForge `21.5.97` and entered `CodexSmokeWorld` at 06:33:29 (`entity id
+NeoForge `21.5.97` and entered `[test world]` at 06:33:29 (`entity id
 11`), with zero refmap warnings, zero Mixin application failures, and no
 crash report.
