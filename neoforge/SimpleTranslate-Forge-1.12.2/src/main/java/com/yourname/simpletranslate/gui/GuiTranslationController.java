@@ -75,6 +75,7 @@ public final class GuiTranslationController {
     private static final Map<String, Long> HUD_FAILED_UNTIL = new LinkedHashMap<String, Long>(16, 0.75F, true) {
         @Override protected boolean removeEldestEntry(Map.Entry<String, Long> eldest) { return size() > 32; }
     };
+    private static boolean hudRequested;
     private static Status hudStatus = Status.NONE;
     private static int hudStatusCount;
     private static long hudStatusUntil;
@@ -127,8 +128,7 @@ public final class GuiTranslationController {
     public static synchronized void requestHudTranslation() {
         if (!ModConfig.GLOBAL_ENABLED.get() || !ModConfig.CONTENT_GUI_ENABLED.get()
                 || HoldOriginalState.isHolding(HoldOriginalFeature.GUI)) return;
-        ModConfig.CONTENT_HUD_FRAME_ACTIVE.set(true);
-        ModConfig.save();
+        hudRequested = true;
         hudStatus = HUD_SNAPSHOT.isEmpty() ? Status.COLLECTING : Status.COMPLETE;
         hudStatusCount = HUD_SNAPSHOT.size();
         hudStatusUntil = HUD_SNAPSHOT.isEmpty() ? Long.MAX_VALUE : System.currentTimeMillis() + 2500L;
@@ -223,6 +223,8 @@ public final class GuiTranslationController {
         if (state == null) return;
         restoreFrame(state);
         LAST_COUNTS.put(screen, Integer.valueOf(state.translatedCount()));
+        // Persisted screen keys enable cached rendering only.
+        if (MANUAL.remove(screen) == null && ModConfig.CONTENT_GUI_MODE.get() != ModConfig.GuiTranslationMode.AUTO) return;
         if (state.sources.isEmpty()) {
             LAST_STATUS.put(screen, Status.EMPTY);
         } else {
@@ -278,7 +280,11 @@ public final class GuiTranslationController {
 
     public static synchronized void translateHudFrame(final List<String> left, final List<String> right) {
         syncRuntimeRevision();
-        if (!ModConfig.CONTENT_HUD_FRAME_ACTIVE.get() || !ModConfig.CONTENT_GUI_ENABLED.get()
+        boolean requested = hudRequested;
+        hudRequested = false;
+        boolean automatic = ModConfig.CONTENT_GUI_MODE.get() == ModConfig.GuiTranslationMode.AUTO;
+        if ((!automatic && !requested && HUD_SNAPSHOT.isEmpty())
+                || !ModConfig.GLOBAL_ENABLED.get() || !ModConfig.CONTENT_GUI_ENABLED.get()
                 || HoldOriginalState.isHolding(HoldOriginalFeature.GUI)) return;
         final List<String> allSources = new ArrayList<String>();
         collectHudLines(left, allSources);
@@ -291,6 +297,7 @@ public final class GuiTranslationController {
         }
         applyHudSnapshot(left);
         applyHudSnapshot(right);
+        if (!automatic && !requested) return;
         final List<String> sources = new ArrayList<String>();
         for (String source : allSources) if (!HUD_SNAPSHOT.containsKey(source)) sources.add(source);
         if (sources.isEmpty()) {
@@ -301,7 +308,10 @@ public final class GuiTranslationController {
         }
         final String retryKey = sources.toString();
         Long retryAt = HUD_FAILED_UNTIL.get(retryKey);
-        if (retryAt != null && System.currentTimeMillis() < retryAt.longValue()) return;
+        if (retryAt != null && System.currentTimeMillis() < retryAt.longValue()) {
+            if (requested) setHudStatus(Status.FAILED, 0, 2500L);
+            return;
+        }
         HUD_FAILED_UNTIL.remove(retryKey);
         final long requestControllerRevision=controllerRevision;
         final String requestKey=requestControllerRevision+"\u0000"+retryKey;
@@ -354,6 +364,7 @@ public final class GuiTranslationController {
         FRAMES.clear(); MANUAL.clear(); SCREEN_KEYS.clear(); SNAPSHOTS.clear(); PENDING.clear(); PENDING_FRAME_KEYS.clear(); FAILED_UNTIL.clear();
         LAST_ACTIVE.clear(); LAST_COUNTS.clear(); LAST_STATUS.clear();
         HUD_SNAPSHOT.clear(); HUD_PENDING.clear(); HUD_FAILED_UNTIL.clear();
+        hudRequested = false;
         hudStatus = Status.NONE; hudStatusCount = 0; hudStatusUntil = 0L;
         activeFrame = null; tipsOverlayFrame = null; tipsSuspendedFrame = null;
         dedicatedTooltipDepth = 0; textInputDepth = 0; tipsOverlayDepth = 0;

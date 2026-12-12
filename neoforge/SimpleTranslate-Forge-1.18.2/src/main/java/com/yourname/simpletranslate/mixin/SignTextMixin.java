@@ -29,7 +29,8 @@ public abstract class SignTextMixin {
             Function<Component, FormattedCharSequence> transformer,
             CallbackInfoReturnable<FormattedCharSequence[]> cir
     ) {
-        if (!ModConfig.CONTENT_SIGN_ENABLED.get()) {
+        if (!ModConfig.CONTENT_SIGN_ENABLED.get()
+                || filtered != net.minecraft.client.Minecraft.getInstance().isTextFilteringEnabled()) {
             return;
         }
         if (HoldOriginalState.isHolding(HoldOriginalFeature.SIGN)) {

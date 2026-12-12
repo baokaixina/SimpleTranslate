@@ -88,7 +88,7 @@ public class HoverTooltipMixin {
     }
 
     @Inject(
-            method = "renderTooltip(Lnet/minecraft/client/gui/Font;Ljava/util/List;IILnet/minecraft/client/gui/screens/inventory/tooltip/ClientTooltipPositioner;Lnet/minecraft/resources/ResourceLocation;)V",
+            method = "renderTooltip(Lnet/minecraft/client/gui/Font;Ljava/util/List;IILnet/minecraft/client/gui/screens/inventory/tooltip/ClientTooltipPositioner;Lnet/minecraft/resources/ResourceLocation;Lnet/minecraft/world/item/ItemStack;)V",
             at = @At("TAIL"),
             require = 0)
     private void simple_translate$renderPendingTranslationGlow(Font font,
@@ -96,7 +96,7 @@ public class HoverTooltipMixin {
                                                                int mouseX, int mouseY,
                                                                ClientTooltipPositioner positioner,
                                                                ResourceLocation texture,
-                                                               CallbackInfo ci) {
+                                                               ItemStack stack, CallbackInfo ci) {
         if (!TooltipTranslationController.consumePendingGlow()) {
             return;
         }
@@ -238,7 +238,7 @@ public class HoverTooltipMixin {
     private void simple_translate$renderItemTooltipFrame(
             Font font, List<ClientTooltipComponent> components, int mouseX, int mouseY,
             ClientTooltipPositioner positioner, ResourceLocation texture, Operation<Void> original) {
-        int state = simple_translate$openItemTooltipFrame(components);
+        int state = simple_translate$openItemTooltipFrame(components, false);
         try {
             original.call(font, components, mouseX, mouseY, positioner, texture);
         } finally {
@@ -259,7 +259,7 @@ public class HoverTooltipMixin {
     private void simple_translate$renderItemTooltipFrameWithStack(
             Font font, List<ClientTooltipComponent> components, int mouseX, int mouseY,
             ClientTooltipPositioner positioner, ResourceLocation texture, ItemStack stack, Operation<Void> original) {
-        int state = simple_translate$openItemTooltipFrame(components);
+        int state = simple_translate$openItemTooltipFrame(components, stack != null && !stack.isEmpty());
         try {
             original.call(font, components, mouseX, mouseY, positioner, texture, stack);
         } finally {
@@ -269,29 +269,30 @@ public class HoverTooltipMixin {
 
     /** Bit 0: a dedicated item-tooltip frame is open. Bit 1: capture is suppressed. */
     @Unique
-    private int simple_translate$openItemTooltipFrame(List<ClientTooltipComponent> components) {
-        boolean itemSubmission = simple_translate$pendingItemSubmission;
+    private int simple_translate$openItemTooltipFrame(List<ClientTooltipComponent> components, boolean hasStack) {
+        boolean itemSubmission = hasStack || simple_translate$pendingItemSubmission;
         String frameKey = simple_translate$pendingItemFrameKey;
         boolean request = simple_translate$pendingItemFrameRequest;
         List<Component> submittedRows = simple_translate$pendingItemRows;
-        List<Component> finalTextRows = simple_translate$finalTextRows(components);
+        List<Component> finalTextRows = itemSubmission ? simple_translate$finalTextRows(components) : List.of();
         if (itemSubmission && TooltipTranslationController.shouldCaptureItemFrame(finalTextRows)) {
             // Minecraft 1.21.11 defers a post-decoration ClientTooltipComponent
             // document. Probe and key the cache from those exact visual rows,
             // not the earlier Component submission: resource-pack resolution,
             // Alt/Shift decorators and third-party tooltip hooks may have
             // changed structure before the renderer accepted the frame.
-            if (finalTextRows == simple_translate$lastKeyRows) {
-                frameKey = simple_translate$lastKeyResult;
-            } else {
-                frameKey = GuiTranslationHelper.detachedFrameKey(
-                        "gui.item_tooltip", finalTextRows);
-                simple_translate$lastKeyRows = finalTextRows;
-                simple_translate$lastKeyResult = frameKey;
-            }
+            frameKey = GuiTranslationHelper.detachedFrameKey("gui.item_tooltip", finalTextRows);
             request = request || TooltipTranslationController.allowRequest(
                     TooltipTranslationController.RenderContext.ITEM, finalTextRows);
             submittedRows = finalTextRows;
+        }
+        // Custom components can submit text only during their render pass.
+        // In that case evaluate the trigger against the observed draw calls at frame end.
+        if (itemSubmission && finalTextRows.isEmpty() && components != null && !components.isEmpty()
+                && TooltipTranslationController.canCaptureCustomItem()) {
+            frameKey = GuiTranslationHelper.CUSTOM_ITEM_FRAME;
+            submittedRows = List.of();
+            request = false;
         }
         boolean itemFrameStarted = itemSubmission && frameKey != null
                 && GuiTranslationHelper.beginItemTooltipFrame(
@@ -321,21 +322,10 @@ public class HoverTooltipMixin {
         }
     }
 
-    @Unique
-    private static List<ClientTooltipComponent> simple_translate$lastRowComponents;
-    @Unique
-    private static List<Component> simple_translate$lastRowResult;
-    @Unique
-    private static List<Component> simple_translate$lastKeyRows;
-    @Unique
-    private static String simple_translate$lastKeyResult;
 
     @Unique
     private static List<Component> simple_translate$finalTextRows(
             List<ClientTooltipComponent> components) {
-        if (components == simple_translate$lastRowComponents) {
-            return simple_translate$lastRowResult;
-        }
         if (components == null || components.isEmpty()) {
             return List.of();
         }
@@ -351,10 +341,7 @@ public class HoverTooltipMixin {
         if (rows.isEmpty()) {
             return List.of();
         }
-        List<Component> result = List.copyOf(rows);
-        simple_translate$lastRowComponents = components;
-        simple_translate$lastRowResult = result;
-        return result;
+        return List.copyOf(rows);
     }
 
     @Unique

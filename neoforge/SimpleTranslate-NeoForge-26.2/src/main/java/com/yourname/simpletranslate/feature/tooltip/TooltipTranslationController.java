@@ -110,6 +110,11 @@ public final class TooltipTranslationController {
 
 
 
+    public static boolean canCaptureCustomItem() {
+        return !isRenderingTranslated() && resolveRenderContext() == RenderContext.ITEM
+                && isEnabledForContext(RenderContext.ITEM);
+    }
+
     /** Gate for capturing an item tooltip into its independently controlled draw frame. */
 
     public static boolean shouldCaptureItemFrame(List<Component> components) {

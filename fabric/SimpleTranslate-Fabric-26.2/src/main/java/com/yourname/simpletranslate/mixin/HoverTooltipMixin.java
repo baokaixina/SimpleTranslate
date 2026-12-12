@@ -204,24 +204,25 @@ public class HoverTooltipMixin {
         String frameKey = simple_translate$pendingItemFrameKey;
         boolean request = simple_translate$pendingItemFrameRequest;
         List<Component> submittedRows = simple_translate$pendingItemRows;
-        List<Component> finalTextRows = simple_translate$finalTextRows(components);
+        List<Component> finalTextRows = itemSubmission ? simple_translate$finalTextRows(components) : List.of();
         if (itemSubmission && TooltipTranslationController.shouldCaptureItemFrame(finalTextRows)) {
             // Minecraft 1.21.11 defers a post-decoration ClientTooltipComponent
             // document. Probe and key the cache from those exact visual rows,
             // not the earlier Component submission: resource-pack resolution,
             // Alt/Shift decorators and third-party tooltip hooks may have
             // changed structure before the renderer accepted the frame.
-            if (finalTextRows == simple_translate$lastKeyRows) {
-                frameKey = simple_translate$lastKeyResult;
-            } else {
-                frameKey = GuiTranslationHelper.detachedFrameKey(
-                        "gui.item_tooltip", finalTextRows);
-                simple_translate$lastKeyRows = finalTextRows;
-                simple_translate$lastKeyResult = frameKey;
-            }
+            frameKey = GuiTranslationHelper.detachedFrameKey("gui.item_tooltip", finalTextRows);
             request = request || TooltipTranslationController.allowRequest(
                     TooltipTranslationController.RenderContext.ITEM, finalTextRows);
             submittedRows = finalTextRows;
+        }
+        // Custom components can submit text only during their render pass.
+        // In that case evaluate the trigger against the observed draw calls at frame end.
+        if (itemSubmission && finalTextRows.isEmpty() && components != null && !components.isEmpty()
+                && TooltipTranslationController.canCaptureCustomItem()) {
+            frameKey = GuiTranslationHelper.CUSTOM_ITEM_FRAME;
+            submittedRows = List.of();
+            request = false;
         }
         boolean itemFrameStarted = itemSubmission && frameKey != null
                 && GuiTranslationHelper.beginItemTooltipFrame(
@@ -250,21 +251,10 @@ public class HoverTooltipMixin {
         }
     }
 
-    @Unique
-    private static List<ClientTooltipComponent> simple_translate$lastRowComponents;
-    @Unique
-    private static List<Component> simple_translate$lastRowResult;
-    @Unique
-    private static List<Component> simple_translate$lastKeyRows;
-    @Unique
-    private static String simple_translate$lastKeyResult;
 
     @Unique
     private static List<Component> simple_translate$finalTextRows(
             List<ClientTooltipComponent> components) {
-        if (components == simple_translate$lastRowComponents) {
-            return simple_translate$lastRowResult;
-        }
         if (components == null || components.isEmpty()) {
             return List.of();
         }
@@ -280,10 +270,7 @@ public class HoverTooltipMixin {
         if (rows.isEmpty()) {
             return List.of();
         }
-        List<Component> result = List.copyOf(rows);
-        simple_translate$lastRowComponents = components;
-        simple_translate$lastRowResult = result;
-        return result;
+        return List.copyOf(rows);
     }
 
     @Unique

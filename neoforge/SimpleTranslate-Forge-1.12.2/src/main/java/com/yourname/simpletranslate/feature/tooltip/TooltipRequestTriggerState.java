@@ -54,7 +54,8 @@ public final class TooltipRequestTriggerState {
         long now = System.nanoTime();
         if (mode == ModConfig.TooltipTriggerMode.HOVER) {
             String signature = signature(components);
-            return (context == Context.ITEM ? ITEM_HOVER : CHAT_HOVER).allow(signature, now);
+            return context == Context.ITEM ? ITEM_HOVER.allow(signature.replaceAll("[0-9]+", "#"), now)
+                    : CHAT_HOVER.allow(signature, now);
         }
         if (shortcutRequestExpiresAt == 0L || now > shortcutRequestExpiresAt) {
             shortcutRequestExpiresAt = 0L;

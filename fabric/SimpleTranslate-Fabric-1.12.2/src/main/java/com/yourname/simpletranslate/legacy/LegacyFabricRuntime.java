@@ -19,6 +19,12 @@ import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.HashSet;
+import java.util.Set;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 
 /** Java-8-compatible runtime shared by the legacy Fabric rendering hook. */
 public final class LegacyFabricRuntime {
@@ -37,9 +43,51 @@ public final class LegacyFabricRuntime {
         saveTemplate(config);
     }
 
-    public static synchronized String translate(String text) {
+    private static final Set<String> PENDING = new HashSet<>();
+    private static final Map<String, Long> RETRY_AT = new LinkedHashMap<String, Long>() {
+        @Override protected boolean removeEldestEntry(Map.Entry<String, Long> entry) {
+            return size() > 256;
+        }
+    };
+    private static final ThreadPoolExecutor WORKER = new ThreadPoolExecutor(
+            1, 1, 30, TimeUnit.SECONDS, new ArrayBlockingQueue<Runnable>(64), task -> {
+                Thread thread = new Thread(task, "SimpleTranslate-legacy");
+                thread.setDaemon(true);
+                return thread;
+            });
+
+    /** The renderer never waits for a connection or for a full worker queue. */
+    public static synchronized String translate(final String text) {
         if (text == null || text.trim().isEmpty() || apiKey.trim().isEmpty()) return text;
-        if (CACHE.containsKey(text)) return CACHE.get(text);
+        String cached = CACHE.get(text);
+        if (cached != null) return cached;
+        Long retryAt = RETRY_AT.get(text);
+        if ((retryAt != null && System.nanoTime() - retryAt < 0) || !PENDING.add(text)) return text;
+        try {
+            WORKER.execute(() -> {
+                String result = null;
+                try {
+                    result = request(text);
+                } finally {
+                    synchronized (LegacyFabricRuntime.class) {
+                        PENDING.remove(text);
+                        if (result == null || result.isEmpty()) {
+                            RETRY_AT.put(text, System.nanoTime() + TimeUnit.SECONDS.toNanos(10));
+                        } else {
+                            RETRY_AT.remove(text);
+                            CACHE.put(text, result);
+                        }
+                    }
+                }
+            });
+        } catch (RejectedExecutionException full) {
+            PENDING.remove(text);
+            RETRY_AT.put(text, System.nanoTime() + TimeUnit.SECONDS.toNanos(1));
+        }
+        return text;
+    }
+
+    private static String request(String text) {
         HttpURLConnection connection = null;
         try {
             JsonObject request = new JsonObject();
@@ -67,7 +115,8 @@ public final class LegacyFabricRuntime {
             OutputStream output = connection.getOutputStream();
             output.write(body);
             output.close();
-            if (connection.getResponseCode() < 200 || connection.getResponseCode() >= 300) return text;
+            int code = connection.getResponseCode();
+            if (code < 200 || code >= 300) return null;
             BufferedReader reader = new BufferedReader(new InputStreamReader(connection.getInputStream(), StandardCharsets.UTF_8));
             StringBuilder response = new StringBuilder();
             String line;
@@ -75,10 +124,9 @@ public final class LegacyFabricRuntime {
             reader.close();
             JsonObject json = new JsonParser().parse(response.toString()).getAsJsonObject();
             String translated = json.getAsJsonArray("choices").get(0).getAsJsonObject().getAsJsonObject("message").get("content").getAsString().trim();
-            if (!translated.isEmpty()) CACHE.put(text, translated);
-            return translated.isEmpty() ? text : translated;
+            return translated;
         } catch (Exception ignored) {
-            return text;
+            return null;
         } finally {
             if (connection != null) connection.disconnect();
         }

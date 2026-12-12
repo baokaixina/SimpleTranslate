@@ -60,13 +60,6 @@ public final class SignTranslationHelper {
                     return size() > MAX_SIGN_CACHE_SIZE;
                 }
             });
-    private static final Map<String, TranslationResult> LAST_STABLE_RESULTS =
-            new java.util.LinkedHashMap<>(8, 0.75f, true) {
-                @Override
-                protected boolean removeEldestEntry(Map.Entry<String, TranslationResult> eldest) {
-                    return size() > 4;
-                }
-            };
 
     private static final Map<String, Component[]> SHARED_SIGN_COMPONENT_CACHE =
             Collections.synchronizedMap(new LinkedHashMap<>(256, 0.75f, true) {
@@ -265,13 +258,11 @@ public final class SignTranslationHelper {
     public static void clearAllCache() {
         clearTransientState();
         SHARED_SIGN_COMPONENT_CACHE.clear();
-        LAST_STABLE_RESULTS.clear();
     }
 
     private static void clearTransientState() {
         SIGN_TEXT_DATA.clear();
         SIGN_COMPONENT_CACHE.clear();
-        LAST_STABLE_RESULTS.clear();
         PENDING_SIGN_KEYS.clear();
         PENDING_BATCH_KEYS.clear();
     }
@@ -292,22 +283,18 @@ public final class SignTranslationHelper {
                 return new TranslationResult(null, false);
             }
 
-            String signStateKey = createSignStateKey(currentDimensionId(), sign.getBlockPos(), front, originalLines);
+            List<Component> originalComponents = readSignComponents(sign.getText(front));
+            String signStateKey = createSignStateKey(currentDimensionId(), sign.getBlockPos(), front,
+                    originalLines, originalComponents);
             Component[] byComponents = SIGN_COMPONENT_CACHE.get(signStateKey);
             if (byComponents != null) {
                 if (isStablePersistentSignCache(originalLines, byComponents)) {
-                    TranslationResult memoized = LAST_STABLE_RESULTS.get(signStateKey);
-                    if (memoized != null) {
-                        return memoized;
-                    }
-                    TranslationResult result = new TranslationResult(
+                    return new TranslationResult(
                             componentStrings(byComponents), copyComponents(byComponents), false);
-                    LAST_STABLE_RESULTS.put(signStateKey, result);
-                    return result;
                 }
                 SIGN_COMPONENT_CACHE.remove(signStateKey);
             }
-            Component[] sharedComponents = getSharedSignComponents(sign.getBlockPos(), front, originalLines);
+            Component[] sharedComponents = getSharedSignComponents(signStateKey, originalLines);
             if (sharedComponents != null) {
                 SIGN_COMPONENT_CACHE.put(signStateKey, copyComponents(sharedComponents));
                 return new TranslationResult(componentStrings(sharedComponents), copyComponents(sharedComponents), false);
@@ -321,13 +308,13 @@ public final class SignTranslationHelper {
                 return new TranslationResult(null, false);
             }
 
-            if (!allowAutoRequest) {
+            if (!allowAutoRequest || shouldThrottle(signStateKey)) {
                 return new TranslationResult(null, false);
             }
 
             long modeEpoch = currentSignModeEpoch();
             SignContext currentContext = new SignContext(sign.getBlockPos(), front, originalLines,
-                    readSignComponents(sign.getText(front)), 0L);
+                    originalComponents, 0L);
 
             String batchKey = "auto:" + signStateKey;
             if (!PENDING_BATCH_KEYS.add(batchKey)) {
@@ -335,7 +322,13 @@ public final class SignTranslationHelper {
             }
 
             PENDING_SIGN_KEYS.add(signStateKey);
-            requestAutoSingleDirect(currentContext, batchKey, modeEpoch);
+            try {
+                requestAutoSingleDirect(currentContext, batchKey, modeEpoch);
+            } catch (RuntimeException failure) {
+                markFailure("sign.auto.single.direct", List.of(currentContext));
+                clearBatchState(batchKey, List.of(currentContext), modeEpoch);
+                throw failure;
+            }
 
             return new TranslationResult(null, true);
         }, new TranslationResult(null, false), "sign.getTranslatedLinesWithState");
@@ -346,12 +339,14 @@ public final class SignTranslationHelper {
                                                                       long modeEpoch) {
         TranslationManager manager = SimpleTranslateMod.getTranslationManager();
         if (manager == null || !manager.isReady()) {
+            markFailure("sign.auto.single.direct", List.of(context));
             clearBatchState(batchKey, List.of(context), modeEpoch);
             return CompletableFuture.completedFuture(false);
         }
 
         SignJsonDocument.Document document = buildAutoSignDocument(context);
         if (document == null || !document.hasEnglish()) {
+            markFailure("sign.auto.single.direct", List.of(context));
             clearBatchState(batchKey, List.of(context), modeEpoch);
             return CompletableFuture.completedFuture(false);
         }
@@ -360,6 +355,7 @@ public final class SignTranslationHelper {
         return DirectSurfaceTranslator.translateComponentsAsync(
                         document.components(), document.surface(), document.role(), true, document.context())
                 .handle((translation, error) -> {
+                    boolean applied = false;
                     try {
                         if (!SimpleTranslateMod.isRuntimeRevisionCurrent(runtimeRevision)
                                 || !isSignModeEpochCurrent(modeEpoch)
@@ -372,35 +368,40 @@ public final class SignTranslationHelper {
                         if (error != null || translation == null || !translation.translated
                                 || translation.components == null) {
                             SimpleTranslateMod.getLogger().warn(
-                                    "Auto sign by-id direct failed reason={} key={} source={}",
+                                    "Auto sign by-id direct failed reason={} key={} lines={}",
                                     error == null ? "untranslated-response" : error.getClass().getSimpleName(),
-                                    document.cacheKey(), document.sourceSummary(), error);
+                                    document.cacheKey(), document.components().size(), error);
                             return false;
                         }
                         SignJsonDocument.RestoreResult result = document.restoreComponents(translation.components);
                         if (!result.success()) {
                             SimpleTranslateMod.getLogger().warn(
-                                    "Auto sign by-id direct rejected reason={} key={} source={}",
-                                    result.failureReason(), document.cacheKey(), document.sourceSummary());
+                                    "Auto sign by-id direct rejected reason={} key={} lines={}",
+                                    result.failureReason(), document.cacheKey(), document.components().size());
                             return false;
                         }
                         if (!canDisplaySignResult(result)) {
                             SimpleTranslateMod.getLogger().warn(
-                                    "Auto sign by-id direct hidden reason=no-mapped-sign key={} source={}",
+                                    "Auto sign by-id direct hidden reason=no-mapped-sign key={} lines={}",
                                     document.cacheKey(),
-                                    document.sourceSummary());
+                                    document.components().size());
                             return false;
                         }
                         SignApplyResult applyResult = applySignDocument(List.of(context), result, "Auto", true);
                         if (!applyResult.anyApplied()) {
                             SimpleTranslateMod.getLogger().warn(
-                                    "Auto sign by-id direct rejected reason=writeback-mismatch key={} source={}",
-                                    document.cacheKey(), document.sourceSummary());
+                                    "Auto sign by-id direct rejected reason=writeback-mismatch key={} lines={}",
+                                    document.cacheKey(), document.components().size());
                             return false;
                         }
                         pruneCaches();
+                        applied = true;
                         return true;
                     } finally {
+                        if (!applied && isSignModeEpochCurrent(modeEpoch)
+                                && SimpleTranslateMod.isRuntimeRevisionCurrent(runtimeRevision)) {
+                            markFailure("sign.auto.single.direct", List.of(context));
+                        }
                         clearBatchState(batchKey, List.of(context), modeEpoch);
                     }
                 });
@@ -597,7 +598,7 @@ public final class SignTranslationHelper {
             if (!isStablePersistentSignCache(context.sourceLines, components)) {
                 skipped.add(context);
                 SIGN_COMPONENT_CACHE.remove(context.signStateKey);
-                SHARED_SIGN_COMPONENT_CACHE.remove(createSharedSignKey(context.pos, context.front, context.sourceLines));
+                SHARED_SIGN_COMPONENT_CACHE.remove(context.signStateKey);
                 SimpleTranslateMod.getLogger().debug(
                         "{} sign by-id skipped unstable signId={} sign={} source={}",
                         logPrefix, context.signId, context.pos.toShortString(),
@@ -820,10 +821,10 @@ public final class SignTranslationHelper {
     }
 
     private static void clearBatchState(String batchKey, List<SignContext> contexts, long modeEpoch) {
-        PENDING_BATCH_KEYS.remove(batchKey);
         if (!isSignModeEpochCurrent(modeEpoch)) {
             return;
         }
+        PENDING_BATCH_KEYS.remove(batchKey);
         if (contexts != null) {
             for (SignContext context : contexts) {
                 PENDING_SIGN_KEYS.remove(context.signStateKey);
@@ -1029,8 +1030,19 @@ public final class SignTranslationHelper {
         return modeEpoch == currentSignModeEpoch();
     }
 
-    private static String createSignStateKey(String dimensionId, BlockPos pos, boolean front, String[] sourceLines) {
-        return createSignStateKey(dimensionId, pos, front, createSignature(sourceLines));
+    private static String createSignStateKey(String dimensionId, BlockPos pos, boolean front,
+                                             String[] lines, List<Component> components) {
+        // The visible text alone cannot identify styled runs. Freeze the key before dispatch.
+        StringBuilder key = new StringBuilder(createSignature(lines));
+        key.append(':').append(Minecraft.getInstance().isTextFilteringEnabled());
+        for (Component component : components) {
+            component.visit((style, text) -> {
+                key.append(':').append(style.hashCode()).append('/').append(text.length());
+                return java.util.Optional.empty();
+            }, net.minecraft.network.chat.Style.EMPTY);
+            key.append(';');
+        }
+        return createSignStateKey(dimensionId, pos, front, key.toString());
     }
 
     private static String createSignStateKey(String dimensionId, BlockPos pos, boolean front, String signature) {
@@ -1043,12 +1055,7 @@ public final class SignTranslationHelper {
                 + "_" + (front ? "F" : "B") + "_";
     }
 
-    private static String createSharedSignKey(BlockPos pos, boolean front, String[] sourceLines) {
-        return createSignStateKey(currentDimensionId(), pos, front, sourceLines);
-    }
-
-    private static Component[] getSharedSignComponents(BlockPos pos, boolean front, String[] sourceLines) {
-        String key = createSharedSignKey(pos, front, sourceLines);
+    private static Component[] getSharedSignComponents(String key, String[] sourceLines) {
         Component[] cached = SHARED_SIGN_COMPONENT_CACHE.get(key);
         if (cached != null) {
             if (isStablePersistentSignCache(sourceLines, cached)) {
@@ -1075,7 +1082,7 @@ public final class SignTranslationHelper {
         if (context == null || components == null || components.length != 4) {
             return;
         }
-        String sharedKey = createSharedSignKey(context.pos, context.front, context.sourceLines);
+        String sharedKey = context.signStateKey;
         Component[] copy = copyComponents(components);
         SHARED_SIGN_COMPONENT_CACHE.put(sharedKey, copy);
     }
@@ -1134,9 +1141,10 @@ public final class SignTranslationHelper {
     private static String createSignature(String[] lines) {
         StringBuilder signature = new StringBuilder();
         for (String line : lines) {
-            signature.append(stripFormattingCodes(line)).append('\u0001');
+            String value = line == null ? "" : line;
+            signature.append(value.length()).append(':').append(value);
         }
-        return Integer.toHexString(signature.toString().hashCode());
+        return com.yourname.simpletranslate.cache.CacheKey.hash(signature.toString());
     }
 
     private static String currentDimensionId() {
@@ -1179,7 +1187,7 @@ public final class SignTranslationHelper {
     private static String[] readSignLines(SignText signText) {
         String[] lines = new String[4];
         for (int i = 0; i < 4; i++) {
-            Component message = signText.getMessage(i, false);
+            Component message = signText.getMessage(i, Minecraft.getInstance().isTextFilteringEnabled());
             lines[i] = message == null ? "" : message.getString();
         }
         return lines;
@@ -1188,7 +1196,7 @@ public final class SignTranslationHelper {
     private static List<Component> readSignComponents(SignText signText) {
         List<Component> components = new ArrayList<>(4);
         for (int i = 0; i < 4; i++) {
-            Component message = signText == null ? null : signText.getMessage(i, false);
+            Component message = signText == null ? null : signText.getMessage(i, Minecraft.getInstance().isTextFilteringEnabled());
             components.add(message == null ? Component.empty() : message);
         }
         return components;
@@ -1346,7 +1354,7 @@ public final class SignTranslationHelper {
             this.front = front;
             this.sourceLines = normalizeSourceLines(sourceLines);
             this.sourceComponents = normalizeSignComponents(sourceComponents, this.sourceLines);
-            this.signStateKey = createSignStateKey(this.dimensionId, pos, front, this.sourceLines);
+            this.signStateKey = createSignStateKey(this.dimensionId, pos, front, this.sourceLines, this.sourceComponents);
             this.signId = createSignId(this.dimensionId, pos, front, this.sourceLines);
             this.selectionIndex = selectionIndex;
             this.facing = resolveSignFacing(pos);

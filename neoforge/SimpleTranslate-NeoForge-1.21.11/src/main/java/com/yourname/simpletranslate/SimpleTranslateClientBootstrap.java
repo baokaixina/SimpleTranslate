@@ -303,7 +303,6 @@ public final class SimpleTranslateClientBootstrap {
         Path worldCacheDir = configDir.resolve("cache").resolve(worldId);
         translationCache = new TranslationCache(worldCacheDir.resolve("translations.json"));
         translationCache.load();
-        GuiTranslationHelper.migrateLegacyHudFrameActivation(translationCache);
         lineTranslationMemory = new LineTranslationMemory(worldCacheDir.resolve("line_memory.json"));
         lineTranslationMemory.load();
         loadCacheScopeSettings(worldId);

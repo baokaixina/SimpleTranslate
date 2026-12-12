@@ -78,7 +78,7 @@ public final class TooltipTranslationTriggerState {
         };
         if (mode == ModConfig.TooltipTriggerMode.HOVER) {
             boolean allowed = switch (context) {
-                case ITEM -> ITEM_HOVER_INTENT.allow(signature, nowNanos);
+                case ITEM -> ITEM_HOVER_INTENT.allow(itemDwellKey(signature), nowNanos);
                 case CHAT_OVERLAY -> CHAT_HOVER_INTENT.allow(signature, nowNanos);
                 case BOOK -> true;
             };
@@ -91,16 +91,29 @@ public final class TooltipTranslationTriggerState {
             shortcutRequestExpiresAt = 0L;
             return false;
         }
-        shortcutRequestExpiresAt = 0L;
-        if (context == TooltipTranslationController.RenderContext.ITEM) {
-            SimpleTranslateMod.getLogger().debug(
-                    "Tooltip shortcut trigger consumed signature={}", shortSignature(signature));
+        // A cached item, a replaced submission or an already-pending request
+        // must not consume the key before an expanded tooltip actually needs it.
+        if (context != TooltipTranslationController.RenderContext.ITEM) {
+            shortcutRequestExpiresAt = 0L;
         }
         return true;
     }
 
+    public static void itemRequestStarted() {
+        if (ModConfig.TOOLTIP_ITEM_TRIGGER_MODE.get() == ModConfig.TooltipTriggerMode.SHORTCUT) {
+            shortcutRequestExpiresAt = 0L;
+        }
+    }
+
+    private static final java.util.regex.Pattern DIGITS = java.util.regex.Pattern.compile("[0-9]+");
+
+    // Only timing is number-insensitive. Never use this key for translation or display.
+    static String itemDwellKey(String signature) {
+        return signature == null ? "" : DIGITS.matcher(signature).replaceAll("#");
+    }
+
     static boolean allowHoverRequestAtForTest(String signature, long nowNanos) {
-        return ITEM_HOVER_INTENT.allow(signature, nowNanos);
+        return ITEM_HOVER_INTENT.allow(itemDwellKey(signature), nowNanos);
     }
 
     public static void clearItemHoverIntent() {

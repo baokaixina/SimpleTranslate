@@ -68,7 +68,7 @@ public class ModConfig {
     public static final BooleanValue CONTENT_GUI_ENABLED = bool("content.guiEnabled", true);
     public static final EnumValue<GuiTranslationMode> CONTENT_GUI_MODE =
             enumValue("content.guiMode", GuiTranslationMode.SHORTCUT, GuiTranslationMode.class);
-    /** Remembers that K has opted the in-world HUD/overlay frame into translation. */
+    /** Legacy key retained for config compatibility. It grants no request permission. */
     public static final BooleanValue CONTENT_HUD_FRAME_ACTIVE =
             bool("content.hudFrameActive", false);
     /** Remembers which Screens K has opted into whole-frame translation. */

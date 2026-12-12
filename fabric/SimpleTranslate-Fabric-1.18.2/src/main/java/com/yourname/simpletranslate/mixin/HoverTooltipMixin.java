@@ -175,21 +175,14 @@ public class HoverTooltipMixin {
      * 1.19.2 accepts a tooltip frame as soon as renderTooltipInternal runs
      * with a non-empty component list; there is no deferred first-wins rule.
      */
-    @Inject(
-            method = "renderTooltipInternal(Lcom/mojang/blaze3d/vertex/PoseStack;Ljava/util/List;II)V",
-            at = @At("HEAD"), require = 1)
-    private void simple_translate$commitAcceptedTooltipClassification(
-            PoseStack poseStack, List<ClientTooltipComponent> components, int mouseX, int mouseY,
-            CallbackInfo ci) {
-        boolean accepted = components != null && !components.isEmpty();
-        if (accepted) {
-            simple_translate$clearPendingItemFrame();
-            if (simple_translate$candidatePrepared) {
-                simple_translate$pendingItemSubmission = simple_translate$candidateItemSubmission;
-                simple_translate$pendingItemFrameKey = simple_translate$candidateItemFrameKey;
-                simple_translate$pendingItemFrameRequest = simple_translate$candidateItemFrameRequest;
-                simple_translate$pendingItemRows = simple_translate$candidateItemRows;
-            }
+    @Unique
+    private void simple_translate$acceptImmediateRows(List<ClientTooltipComponent> components) {
+        simple_translate$clearPendingItemFrame();
+        if (components != null && !components.isEmpty() && simple_translate$candidatePrepared) {
+            simple_translate$pendingItemSubmission = simple_translate$candidateItemSubmission;
+            simple_translate$pendingItemFrameKey = simple_translate$candidateItemFrameKey;
+            simple_translate$pendingItemFrameRequest = simple_translate$candidateItemFrameRequest;
+            simple_translate$pendingItemRows = simple_translate$candidateItemRows;
         }
         simple_translate$clearCandidateItemFrame();
     }
@@ -200,27 +193,29 @@ public class HoverTooltipMixin {
     private void simple_translate$renderItemTooltipFrame(
             PoseStack poseStack, List<ClientTooltipComponent> components, int mouseX, int mouseY,
             Operation<Void> original) {
+        simple_translate$acceptImmediateRows(components);
         boolean itemSubmission = simple_translate$pendingItemSubmission;
         String frameKey = simple_translate$pendingItemFrameKey;
         boolean request = simple_translate$pendingItemFrameRequest;
         List<Component> submittedRows = simple_translate$pendingItemRows;
-        List<Component> finalTextRows = simple_translate$finalTextRows(components);
+        List<Component> finalTextRows = itemSubmission ? simple_translate$finalTextRows(components) : List.of();
         if (itemSubmission && TooltipTranslationController.shouldCaptureItemFrame(finalTextRows)) {
             // Probe and key the cache from the exact visual rows the renderer
             // accepted, not the earlier Component submission: resource-pack
             // resolution, Alt/Shift decorators and third-party tooltip hooks
             // may have changed structure before the frame was accepted.
-            if (finalTextRows == simple_translate$lastKeyRows) {
-                frameKey = simple_translate$lastKeyResult;
-            } else {
-                frameKey = GuiTranslationHelper.detachedFrameKey(
-                        "gui.item_tooltip", finalTextRows);
-                simple_translate$lastKeyRows = finalTextRows;
-                simple_translate$lastKeyResult = frameKey;
-            }
+            frameKey = GuiTranslationHelper.detachedFrameKey("gui.item_tooltip", finalTextRows);
             request = request || TooltipTranslationController.allowRequest(
                     TooltipTranslationController.RenderContext.ITEM, finalTextRows);
             submittedRows = finalTextRows;
+        }
+        // Custom components can submit text only during their render pass.
+        // In that case evaluate the trigger against the observed draw calls at frame end.
+        if (itemSubmission && finalTextRows.isEmpty() && components != null && !components.isEmpty()
+                && TooltipTranslationController.canCaptureCustomItem()) {
+            frameKey = GuiTranslationHelper.CUSTOM_ITEM_FRAME;
+            submittedRows = List.of();
+            request = false;
         }
         boolean itemFrameStarted = itemSubmission && frameKey != null
                 && GuiTranslationHelper.beginItemTooltipFrame(
@@ -249,21 +244,10 @@ public class HoverTooltipMixin {
         }
     }
 
-    @Unique
-    private static List<ClientTooltipComponent> simple_translate$lastRowComponents;
-    @Unique
-    private static List<Component> simple_translate$lastRowResult;
-    @Unique
-    private static List<Component> simple_translate$lastKeyRows;
-    @Unique
-    private static String simple_translate$lastKeyResult;
 
     @Unique
     private static List<Component> simple_translate$finalTextRows(
             List<ClientTooltipComponent> components) {
-        if (components == simple_translate$lastRowComponents) {
-            return simple_translate$lastRowResult;
-        }
         if (components == null || components.isEmpty()) {
             return List.of();
         }
@@ -279,10 +263,7 @@ public class HoverTooltipMixin {
         if (rows.isEmpty()) {
             return List.of();
         }
-        List<Component> result = List.copyOf(rows);
-        simple_translate$lastRowComponents = components;
-        simple_translate$lastRowResult = result;
-        return result;
+        return List.copyOf(rows);
     }
 
     @Unique

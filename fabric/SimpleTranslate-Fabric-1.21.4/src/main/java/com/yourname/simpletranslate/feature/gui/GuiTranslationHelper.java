@@ -2,7 +2,6 @@ package com.yourname.simpletranslate.feature.gui;
 
 import com.google.gson.JsonParser;
 import com.yourname.simpletranslate.SimpleTranslateMod;
-import com.yourname.simpletranslate.cache.TranslationCache;
 import com.yourname.simpletranslate.config.ModConfig;
 import com.yourname.simpletranslate.core.ComponentJsonCompat;
 import com.yourname.simpletranslate.core.ComponentListTranslationResult;
@@ -16,6 +15,7 @@ import com.yourname.simpletranslate.keybind.HoldOriginalFeature;
 import com.yourname.simpletranslate.keybind.HoldOriginalState;
 import com.yourname.simpletranslate.feature.book.ScholarBookBridge;
 import com.yourname.simpletranslate.feature.tooltip.TooltipTranslationHelper;
+import com.yourname.simpletranslate.feature.tooltip.TooltipTranslationController;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -61,6 +61,7 @@ import net.minecraft.util.FormattedCharSequence;
  */
 public final class GuiTranslationHelper {
     private static final String GUI_SURFACE = "gui.component.visible_frame.v3";
+    public static final String CUSTOM_ITEM_FRAME = "gui.item_tooltip.custom";
     private static final String ITEM_TOOLTIP_SURFACE = "gui.component.visible_frame.item_tooltip.v1";
     private static final String ADVANCEMENT_SURFACE = "gui.component.visible_frame.advancement.v1";
     private static final String HUD_SURFACE = "hud.visible_frame.component.v2";
@@ -167,7 +168,7 @@ public final class GuiTranslationHelper {
             previous = SNAPSHOTS.get(HUD_FRAME_KEY);
         }
         if (previous == null && !requestedHudFrame
-                && !ModConfig.CONTENT_HUD_FRAME_ACTIVE.get()) {
+                && ModConfig.CONTENT_GUI_MODE.get() != ModConfig.GuiTranslationMode.AUTO) {
             return;
         }
         pushFrame(new FrameCapture(HUD_FRAME_KEY, "In-game HUD", previous, true,
@@ -219,6 +220,9 @@ public final class GuiTranslationHelper {
             return true;
         }
 
+        if (CUSTOM_ITEM_FRAME.equals(frameKey)) {
+            return true;
+        }
         boolean cached = hydrateItemTooltipFrameFromCache(frame, submittedRows);
         clearFrameProbe(frame);
         if (cached || requestTranslation) {
@@ -329,23 +333,8 @@ public final class GuiTranslationHelper {
         }
     }
 
-    private static List<Component> lastDetachedKeyRows;
-    private static String lastDetachedKeyNamespace;
-    private static String lastDetachedKeyResult;
-
-    /** Stable full-document identity; modifier-key variants naturally differ. */
+    /** Decorators may edit a retained list in place between frames. */
     public static String detachedFrameKey(String namespace, List<Component> components) {
-        if (components == lastDetachedKeyRows && java.util.Objects.equals(namespace, lastDetachedKeyNamespace)) {
-            return lastDetachedKeyResult;
-        }
-        String result = computeDetachedFrameKey(namespace, components);
-        lastDetachedKeyRows = components;
-        lastDetachedKeyNamespace = namespace;
-        lastDetachedKeyResult = result;
-        return result;
-    }
-
-    private static String computeDetachedFrameKey(String namespace, List<Component> components) {
         String prefix = namespace == null || namespace.isBlank() ? "render" : namespace;
         if (components == null || components.isEmpty()) {
             return prefix;
@@ -482,6 +471,11 @@ public final class GuiTranslationHelper {
             return;
         }
         List<Component> sources = List.copyOf(frame.sources.values());
+        if (CUSTOM_ITEM_FRAME.equals(frame.screenKey)) {
+            requested = TooltipTranslationController.shouldCaptureItemFrame(sources)
+                    && TooltipTranslationController.allowRequest(
+                            TooltipTranslationController.RenderContext.ITEM, sources);
+        }
         String surface = surfaceForFrame(frame);
         // Item tooltips write/read a stable slot-only context so hydrate after
         // inventory reopen or process restart matches the disk entry without
@@ -512,6 +506,9 @@ public final class GuiTranslationHelper {
             boolean requestReady = (requested && retryReady)
                     || (automatic && autoRetryReady(signature));
             if (!framePending && requestReady && markPending(signature)) {
+                if (isItemTooltipFrame(frame)) {
+                    com.yourname.simpletranslate.feature.tooltip.TooltipTranslationTriggerState.itemRequestStarted();
+                }
                 clearRequest(frame);
                 if (shouldShowStatus(frame)) {
                     showStatus(frame.screenKey, Status.TRANSLATING, 0, Long.MAX_VALUE);
@@ -640,16 +637,12 @@ public final class GuiTranslationHelper {
      * player names), so every such change produces one more unresolved source;
      * treating an existing snapshot as standing permission therefore turns a
      * single K press into an endless stream of requests. Continuous
-     * translation stays an explicit choice: GUI AUTO mode, or the persisted
-     * in-world HUD opt-in that K sets only when pressed with no screen open.
+     * translation requires GUI AUTO mode for both screens and the in-world HUD.
      */
     static boolean shouldAutomaticallyRequest(boolean hudFrame, boolean detached,
                                               ModConfig.GuiTranslationMode guiMode) {
         if (detached) {
             return false;
-        }
-        if (hudFrame) {
-            return ModConfig.CONTENT_HUD_FRAME_ACTIVE.get();
         }
         return guiMode == ModConfig.GuiTranslationMode.AUTO;
     }
@@ -818,27 +811,6 @@ public final class GuiTranslationHelper {
         }
         requestedHudFrame = true;
         showStatus(HUD_FRAME_KEY, Status.COLLECTING, 0, Long.MAX_VALUE);
-        if (!ModConfig.CONTENT_HUD_FRAME_ACTIVE.get()) {
-            ModConfig.CONTENT_HUD_FRAME_ACTIVE.set(true);
-            ModConfig.save();
-        }
-    }
-
-    /**
-     * Existing installations predate the persisted HUD opt-in. Infer their
-     * previous K choice from an accepted whole-HUD cache entry without deleting
-     * or rewriting any user cache.
-     */
-    public static void migrateLegacyHudFrameActivation(TranslationCache cache) {
-        if (cache == null
-                || ModConfig.hasPersistedKey(ModConfig.CONTENT_HUD_FRAME_ACTIVE.getKey())) {
-            return;
-        }
-        boolean previouslyActivated = cache.hasSurface(HUD_SURFACE);
-        if (previouslyActivated) {
-            ModConfig.CONTENT_HUD_FRAME_ACTIVE.set(true);
-            ModConfig.save();
-        }
     }
 
     /** True only while the current Screen is handling an explicit K request. */

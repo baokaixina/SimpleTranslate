@@ -141,7 +141,7 @@ public final class SignContextSelectionManager {
         if(signs.isEmpty())return cached?SUBMIT_CACHED:SUBMIT_NONE;
         com.yourname.simpletranslate.cache.TranslationBlacklist blacklist=
                 com.yourname.simpletranslate.SimpleTranslateForge1122.getTranslationBlacklist();
-        if(blacklist!=null){StringBuilder document=new StringBuilder();for(TileEntitySign sign:signs)for(ITextComponent line:sign.signText)document.append(line==null?"":line.getUnformattedText()).append('\n');if(blacklist.containsBlacklistedEntry(document.toString()))return SUBMIT_REJECTED;}
+        if(blacklist!=null){StringBuilder document=new StringBuilder();for(TileEntitySign sign:signs)for(ITextComponent line:sign.signText)document.append(line==null?"":line.getFormattedText()).append('\n');if(blacklist.containsBlacklistedEntry(document.toString()))return SUBMIT_REJECTED;}
         if(manual)for(BlockPos position:cachedPositions)SELECTED.remove(position);
         final long requestRevision=settingsRevision;
         final long runtimeRevision=com.yourname.simpletranslate.SimpleTranslateForge1122.getRuntimeRevision();
@@ -235,7 +235,7 @@ public final class SignContextSelectionManager {
         SELECTED.put(hit.getBlockPos(),(TileEntitySign)tile);
         message("message.simple_translate.sign_context.added",SELECTED.size());
     }
-    private static String key(TileEntitySign sign){Minecraft minecraft=Minecraft.getMinecraft();int dimension=minecraft.world==null?Integer.MIN_VALUE:minecraft.world.provider.getDimension();StringBuilder value=new StringBuilder().append(com.yourname.simpletranslate.SimpleTranslateForge1122.getRuntimeRevision()).append('\u001f').append(settingsRevision).append('\u001f').append(dimension).append('\u001f').append(sign.getPos().toString());for(ITextComponent line:sign.signText)value.append('\u001f').append(line==null?"":line.getUnformattedText());return value.toString();}
+    private static String key(TileEntitySign sign){Minecraft minecraft=Minecraft.getMinecraft();int dimension=minecraft.world==null?Integer.MIN_VALUE:minecraft.world.provider.getDimension();StringBuilder value=new StringBuilder().append(com.yourname.simpletranslate.SimpleTranslateForge1122.getRuntimeRevision()).append('\u001f').append(settingsRevision).append('\u001f').append(dimension).append('\u001f').append(sign.getPos().toString());for(ITextComponent line:sign.signText)value.append('\u001f').append(line==null?"":line.getFormattedText());return value.toString();}
     private static ITextComponent[] copy(ITextComponent[] value){ITextComponent[] result=new ITextComponent[value.length];for(int i=0;i<value.length;i++)result[i]=value[i]==null?LegacyComponentFactory.empty():value[i].createCopy();return result;}
     private static void message(String key,Object...args){Minecraft mc=Minecraft.getMinecraft();if(mc.player!=null)mc.player.sendStatusMessage(new net.minecraft.util.text.TextComponentTranslation(key,args),true);}
 
