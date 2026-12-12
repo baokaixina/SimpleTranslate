@@ -36,6 +36,8 @@ class JsonPassthroughPipelineTest {
 
     @Test
     void semanticProjectionRejectsWrongTopLevelSlotCounts() {
+        net.minecraft.SharedConstants.tryDetectVersion();
+        net.minecraft.server.Bootstrap.bootStrap();
         ComponentVisualProjection projection = ComponentVisualProjection.project(
                 "[{\"text\":\"NPC\"},{\"text\":\"Complete dialogue paragraph.\"}]", "zh_cn");
 

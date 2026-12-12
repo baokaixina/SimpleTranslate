@@ -63,7 +63,10 @@ dependencyResolutionManagement {
                 gradleMetadata()
                 mavenPom()
             }
-            content { includeGroupByRegex("com\\.mojang.*") }
+            content {
+                includeGroup("net.neoforged")
+                includeGroupByRegex("com\\.mojang.*")
+            }
         }
         maven {
             name = 'BMCLAPI NeoForged Mirror'

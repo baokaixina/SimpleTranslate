@@ -58,9 +58,13 @@ dependencyResolutionManagement {
                 artifact()
             }
         }
-        // maven.neoforged.net (mojang-meta and releases) is unreachable from this
-        // network; net.neoforged:* resolves through the BMCLAPI mirror below and
-        // net.neoforged:minecraft-dependencies is vendored under .gradle/local-maven.
+        maven {
+            name = 'Mojang Meta'
+            url = 'https://maven.neoforged.net/mojang-meta/'
+            metadataSources { gradleMetadata(); mavenPom() }
+            content { includeGroup 'net.neoforged' }
+        }
+        maven { url = 'https://maven.neoforged.net/releases/' }
         maven {
             name = 'NeoForged Releases (BMCLAPI mirror)'
             url = 'https://bmclapi2.bangbang93.com/maven/'

@@ -66,4 +66,12 @@ class TooltipTranslationTriggerStateTest {
         assertTrue(TooltipTranslationTriggerState.allowHoverRequestAtForTest(
                 "final", start + 651L * MILLIS));
     }
+
+    @Test
+    void changingCounterKeepsDwellButShiftExpansionStartsANewOne() {
+        assertFalse(TooltipTranslationTriggerState.allowHoverRequestAtForTest("Power 9", MILLIS));
+        assertTrue(TooltipTranslationTriggerState.allowHoverRequestAtForTest("Power 10", 351 * MILLIS));
+        assertFalse(TooltipTranslationTriggerState.allowHoverRequestAtForTest("Power 11 Details", 352 * MILLIS));
+        assertTrue(TooltipTranslationTriggerState.allowHoverRequestAtForTest("Power 12 Details", 702 * MILLIS));
+    }
 }
