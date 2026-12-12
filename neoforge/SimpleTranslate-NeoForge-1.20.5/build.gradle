@@ -49,6 +49,8 @@ dependencies {
     // 0.4.1 and bundle it via JarJar: the loader's version range [0.3.5,)
     // then selects our 0.4.1 at runtime instead of NeoForge's 0.3.5.
     compileOnly "io.github.llamalad7:mixinextras-neoforge:0.4.1"
+    // Source-set runs do not load the nested dependency from the assembled JAR.
+    runtimeOnly "io.github.llamalad7:mixinextras-neoforge:0.4.1"
     jarJar "io.github.llamalad7:mixinextras-neoforge:0.4.1"
 }
 
