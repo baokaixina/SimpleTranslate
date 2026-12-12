@@ -55,7 +55,7 @@ processResources {
             mod_name: project.mod_name,
             mod_description: project.mod_description
     )
-    filesMatching('mcmod.info') {
+    filesMatching(['mcmod.info', 'version.properties']) {
         expand(
                 version: project.version,
                 mod_id: project.mod_id,

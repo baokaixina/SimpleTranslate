@@ -147,8 +147,9 @@ final class TranslationRequestQueue {
                 }
                 for (QueuedTask task : new ArrayList<QueuedTask>(lane.running)) {
                     if (matches(task, surfacePrefix)) {
-                        releaseRunningSlotLocked(task);
+                        // Capture the transport before releasing the slot clears requestFuture.
                         cancelTaskLocked(task, canceled, workerFutures, requestFutures);
+                        releaseRunningSlotLocked(task);
                     }
                 }
             }
