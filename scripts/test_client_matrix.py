@@ -11,6 +11,7 @@ class ClientMatrixTests(unittest.TestCase):
         self.assertIn("SimpleTranslate-NeoForge-1.20.5", {p.name for p in expected.values()})
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)
+            self.assertIn("Missing SHA256SUMS.txt", verify(folder, expected))
             (folder / "SHA256SUMS.txt").write_text("")
             name = next(n for n in expected if "-1.20.5-neoforge-" in n)
             self.assertIn("Missing " + name, verify(folder, expected))
