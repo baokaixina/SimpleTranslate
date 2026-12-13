@@ -24,7 +24,12 @@ RELEASE = 479545818
 PROJECT = 1588450
 HOST = "minecraft.curseforge.com"
 LABEL = {"forge": "Forge", "neoforge": "NeoForge", "fabric": "Fabric"}
-EXCLUDED = {f"simple_translate-26.1.2-{x}-2.2.2.jar" for x in ("fabric", "neoforge")}
+# Manual submissions stay excluded even while the portal reports Uploading.
+EXCLUDED = {
+    "simple_translate-26.1.2-fabric-2.2.2.jar",
+    "simple_translate-26.1.2-neoforge-2.2.2.jar",
+    "simple_translate-26.2-neoforge-2.2.2.jar",
+}
 NOTES = """修复 HUD 快捷键模式下的意外请求、Shift 与动态物品提示漏译、告示牌译文未刷新等问题。改善旧版兼容性及依赖打包。
 Fixed unintended HUD requests in shortcut mode, missing Shift and dynamic tooltip text, and stale sign translations. Improved legacy compatibility and dependency packaging."""
 
@@ -116,8 +121,8 @@ def verify(folder):
                 require(b"mixinbooter@" in jar.read("mcmod.info"), "MixinBooter metadata")
         if name not in EXCLUDED:
             jars[name] = data
-    require(len(jars) == 54, "Upload scope")
-    print("Verified 56; excluded both 26.1.2 files; eligible 54", flush=True)
+    require(len(jars) == 53, "Upload scope")
+    print("Verified 56; excluded three manual submissions; eligible 53", flush=True)
     return jars
 
 def positive(n):
@@ -192,6 +197,26 @@ def receipts(data, names):
     require(set(done) == set(sorted(names)[:len(done)]), "Expected reconciled sorted prefix")
     return marker["before"], done
 
+# Single-use recovery of the verified, never-started billing failure.
+FAILED_HEAD = "55bca96258a5fbcffa1ec640361f50fbf71cd3ed"
+FAILED_MARKER = "e968dd23a671051f71c4f8fd24dc77bdc891dd23"
+RECOVERY_SUBJECT = "Recover zero-write run 49076733891"
+
+
+def current_head():
+    # Anonymous, fixed public repository. Never pass job secrets to remote Git.
+    ref = "refs/heads/" + BRANCH
+    line = subprocess.check_output(
+        ["git", "-c", "credential.helper=", "ls-remote", "--exit-code", "--refs",
+         "https://github.com/" + REPO + ".git", ref],
+        env={"PATH": os.environ["PATH"], "GIT_TERMINAL_PROMPT": "0",
+             "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.devnull},
+        text=True, timeout=30).strip()
+    commit, branch = line.split()
+    require(branch == ref, "Unexpected branch")
+    return commit
+
+
 def guard(names):
     def git(*args):
         return subprocess.check_output(["git", *args], text=True).strip()
@@ -204,17 +229,27 @@ def guard(names):
     require(git("rev-parse", "HEAD") == event["after"] == os.environ["GITHUB_SHA"]
             and git("show", "-s", "--format=%P", "HEAD") == event["before"] == before
             and git("diff", "--name-only", "HEAD^", "HEAD") == MARKER, "Expected one marker-only commit")
-    if git("ls-tree", "--name-only", "HEAD^", "--", MARKER):
-        _, old = receipts(git("show", "HEAD^:" + MARKER), names)
-        require(old.items() < done.items(), "Resume must add reconciled receipt IDs")
+    require(os.environ["GITHUB_ACTOR"] == "baokaixina"
+            and git("ls-tree", "--name-only", "HEAD^", "--", MARKER) == MARKER
+            and git("show", "HEAD:" + MARKER) == Path(MARKER).read_text().strip(),
+            "Expected existing committed marker")
+    _, old = receipts(git("show", "HEAD^:" + MARKER), names)
+    if not old and not done:
+        # depth=2: HEAD^ is shallow, but its raw commit still identifies every parent.
+        headers = git("cat-file", "commit", "HEAD^").split("\n\n", 1)[0].splitlines()
+        parents = [line[7:] for line in headers if line.startswith("parent ")]
+        require(parents == [FAILED_HEAD] and git("rev-parse", "HEAD^:" + MARKER) == FAILED_MARKER
+                and git("show", "-s", "--format=%B", "HEAD") == RECOVERY_SUBJECT,
+                "Not the authorized zero-write recovery")
     else:
-        require(not done, "Initial marker requires empty submitted map")
+        require(old.items() < done.items(), "Resume must add reconciled receipt IDs")
+    require(current_head() == event["after"], "Branch advanced; reconcile before proceeding")
     return done
 
 def publish(folder):
     jars = verify(folder)
-    done = guard(set(jars))
     token = os.environ.pop("CURSEFORGE_UPLOAD_TOKEN", "")
+    done = guard(set(jars))
     require(token and token.isascii() and all(32 < ord(c) < 127 for c in token), "Token unavailable")
     rows = api(token)
     plan = {}
@@ -224,7 +259,7 @@ def publish(folder):
         except Exception:
             print("No POST made; check exact version, loader and Client IDs for", n, flush=True)
             raise
-    require(len({tuple(m["gameVersions"]) for m in plan.values()}) == 54, "Duplicate target IDs")
+    require(len({tuple(m["gameVersions"]) for m in plan.values()}) == 53, "Duplicate target IDs")
     ids = set(done.values())
     for n in sorted(plan):
         if n not in done:

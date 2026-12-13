@@ -80,10 +80,18 @@ class Tests(unittest.TestCase):
 
     def test_all(self):
         self.run_mock(self.fake)
-        self.assertEqual(len(self.calls), 54)
+        self.assertEqual(len(self.calls), 53)
         self.assertEqual({n for n, _ in self.calls}, set(jars))
-        self.assertFalse(any("-26.1.2-" in n for n, _ in self.calls))
-        self.assertEqual(len(self.summary.read_text().splitlines()), 54)
+        names = {n for n, _ in self.calls}
+        self.assertEqual(c.EXCLUDED, {
+            "simple_translate-26.1.2-fabric-2.2.2.jar",
+            "simple_translate-26.1.2-neoforge-2.2.2.jar",
+            "simple_translate-26.2-neoforge-2.2.2.jar",
+        })
+        self.assertFalse(names & c.EXCLUDED)
+        self.assertIn("simple_translate-26.1.1-neoforge-2.2.2.jar", names)
+        self.assertIn("simple_translate-26.2-fabric-2.2.2.jar", names)
+        self.assertEqual(len(self.summary.read_text().splitlines()), 53)
         self.assertNotIn("OFFLINE-ONLY", self.log.getvalue())
         for n, m in self.calls:
             _, mc, loader, _ = n.split("-")
@@ -95,6 +103,38 @@ class Tests(unittest.TestCase):
             slug = "fabric-api" if loader == "fabric" and mc != "1.12.2" else (
                 "mixin-booter" if loader == "forge" and mc == "1.12.2" else None)
             self.assertEqual(rel, [{"slug":slug, "type":"requiredDependency"}] if slug else [])
+
+    def test_manual_neoforge_262_is_not_an_automatic_prefix_receipt(self):
+        manual = "simple_translate-26.2-neoforge-2.2.2.jar"
+        all_names = set(c.parse((folder / c.MANIFEST).read_bytes()))
+        previous = all_names - {"simple_translate-26.1.2-fabric-2.2.2.jar",
+                                "simple_translate-26.1.2-neoforge-2.2.2.jar"}
+        self.assertEqual(sorted(previous)[-1], manual)
+        candidates = previous - {manual}
+        self.assertEqual(set(jars), candidates)
+        self.assertEqual(len(candidates), 53)
+
+        def parse(done, scope=candidates):
+            marker = dict(confirm="1588450/v2.2.2/automatic-release", before="a"*40, submitted=done)
+            return c.receipts(json.dumps(marker), scope)[1]
+
+        self.assertEqual(parse({}), {})
+        with self.assertRaisesRegex(ValueError, "sorted prefix"):
+            parse({manual: 9001}, previous)
+        with self.assertRaisesRegex(ValueError, "Invalid receipts"):
+            parse({manual: 9001})
+        first, second, third = sorted(candidates)[:3]
+        self.assertEqual(parse({first: 9002, second: 9003}), {first: 9002, second: 9003})
+        for gap in ({second: 9003}, {first: 9002, third: 9004}):
+            with self.assertRaisesRegex(ValueError, "sorted prefix"):
+                parse(gap)
+        self.run_mock(self.fake)
+        self.assertEqual(self.done, {})
+        self.assertEqual([n for n, _ in self.calls], sorted(candidates))
+        self.assertEqual([line.split()[1] for line in self.log.getvalue().splitlines()
+                          if line.startswith("PLAN ")], sorted(candidates))
+        for n in all_names - candidates:
+            self.assertNotIn(n, dict(self.calls))
 
     def test_ambiguous(self):
         def fail(token, upload=None):
@@ -149,21 +189,45 @@ class Tests(unittest.TestCase):
             p = Path(c.MARKER)
             p.parent.mkdir()
             event = self.tmp / "event.json"
-            def mark(done):
+            def mark(done, subject="marker"):
                 before = git("rev-parse","HEAD")
                 p.write_text(json.dumps(dict(confirm="1588450/v2.2.2/automatic-release",
                                              before=before,submitted=done)))
                 git("add",c.MARKER)
-                git("commit","-qm","marker")
+                git("commit","-qm",subject)
                 after = git("rev-parse","HEAD")
                 os.environ["GITHUB_SHA"] = after
                 event.write_text(json.dumps(dict(before=before,after=after,forced=False,
                                                  created=False,deleted=False)))
             with patch.dict(os.environ,dict(GITHUB_ACTIONS="true",GITHUB_REPOSITORY=c.REPO,
                     GITHUB_REF="refs/heads/"+c.BRANCH,GITHUB_EVENT_NAME="push",
-                    GITHUB_RUN_ATTEMPT="1",GITHUB_EVENT_PATH=str(event))):
+                    GITHUB_RUN_ATTEMPT="1",GITHUB_EVENT_PATH=str(event),
+                    GITHUB_ACTOR="baokaixina")), patch.object(c,"current_head",
+                    side_effect=lambda:git("rev-parse","HEAD")):
                 mark({})
-                self.assertEqual(c.guard(set(jars)), {})
+                with self.assertRaises(ValueError):  # no marker deletion/recreation
+                    c.guard(set(jars))
+                failed = git("rev-parse","HEAD")
+                blob = git("rev-parse","HEAD:"+c.MARKER)
+                git("commit","-qm","reviewed recovery","--allow-empty")
+                mark({},c.RECOVERY_SUBJECT)
+                with self.assertRaises(ValueError):  # wrong failed head
+                    c.guard(set(jars))
+                with patch.object(c,"FAILED_HEAD",failed), patch.object(c,"FAILED_MARKER",blob):
+                    self.assertEqual(c.guard(set(jars)), {})
+                    with patch.object(c,"current_head",return_value=failed), self.assertRaises(ValueError):
+                        c.guard(set(jars))
+                    with patch.object(c,"FAILED_MARKER","0"*40), self.assertRaises(ValueError):
+                        c.guard(set(jars))
+                    with patch.object(c,"RECOVERY_SUBJECT","different"), self.assertRaises(ValueError):
+                        c.guard(set(jars))
+                    with patch.dict(os.environ,GITHUB_ACTOR="other"), self.assertRaises(ValueError):
+                        c.guard(set(jars))
+                    with patch.dict(os.environ,GITHUB_RUN_ATTEMPT="2"), self.assertRaises(ValueError):
+                        c.guard(set(jars))
+                    mark({},c.RECOVERY_SUBJECT)
+                    with self.assertRaises(ValueError):  # already consumed
+                        c.guard(set(jars))
                 os.environ["GITHUB_RUN_ATTEMPT"] = "2"
                 with self.assertRaises(ValueError):
                     c.guard(set(jars))
