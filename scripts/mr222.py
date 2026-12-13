@@ -146,10 +146,10 @@ def receipts(data, names):
             "Invalid receipts")
     return marker["before"], done
 
-# Single-use recovery of the verified, never-started billing failure.
-FAILED_HEAD = "d07674536eab5c3b3062c2ca1aa3e2c27cde4fca"
-FAILED_MARKER = "02946f52ac271130516755fa212008849fc8884f"
-RECOVERY_SUBJECT = "Recover zero-write run 49076807293"
+# One use only, after independent owner reconciliation of this exact run.
+FAILED_HEAD = "5c2527d0e2c53825cbffa42d67441b932863f437"
+FAILED_MARKER = "70b7e3d363250831bba8beacad97921959f44d2d"
+RECOVERY_SUBJECT = "Resume reconciled run 49117346274"
 
 
 def current_head():
@@ -189,7 +189,7 @@ def guard(names):
         parents = [line[7:] for line in headers if line.startswith("parent ")]
         require(parents == [FAILED_HEAD] and git("rev-parse", "HEAD^:" + MARKER) == FAILED_MARKER
                 and git("show", "-s", "--format=%B", "HEAD") == RECOVERY_SUBJECT,
-                "Not the authorized zero-write recovery")
+                "Unexpected recovery chain")
     else:
         require(old.items() < done.items(), "Resume must add reconciled receipt IDs")
     require(current_head() == event["after"], "Branch advanced; reconcile before proceeding")
@@ -212,6 +212,43 @@ def metadata(name):
                 environment="client_only", changelog=NOTES, dependencies=deps,
                 file_parts=["file"], primary_file="file")
 
+def failure_kind(res):
+    # No untrusted text, identifiers or response fields may reach the log.
+    try:
+        obj = json.loads(res.read(8193))
+        desc = obj.get("description", "")
+        for prefix, label in (
+            ("daily version upload limit reached", "DAILY_LIMIT"),
+            ("project version limit reached", "PROJECT_LIMIT"),
+            ("Error while parsing multipart payload:", "MULTIPART"),
+            ("Error while parsing JSON:", "JSON"),
+            ("Error while validating input:", "METADATA"),
+            ("Error while validating uploaded file:", "ARCHIVE"),
+            ("Invalid game version:", "GAME"),
+            ("Invalid loader:", "LOADER"),
+            ("Invalid file type for version file:", "TYPE"),
+            ("Error with multipart data: Duplicate files", "DUPLICATE"),
+            ("Error with multipart data:", "FILE_OR_INPUT"),
+        ):
+            if desc.startswith(prefix):
+                return label
+        return {"invalid_input":"INPUT", "limit_reached":"LIMIT",
+                "unauthorized":"AUTH"}.get(obj.get("error"), "OTHER")
+    except Exception:
+        return "UNKNOWN"
+
+
+def batch_limit(done, dates):
+    from datetime import datetime, timezone
+    today = datetime.now(timezone.utc).date()
+    parsed = [datetime.fromisoformat(d) for d in dates]
+    require(all(d.tzinfo is not None for d in parsed), "Timezone required")
+    used = sum(d.astimezone(timezone.utc).date() == today for d in parsed)
+    # First use is a single reconciled canary. Later batches require new
+    # verified receipts and a separate owner check of remaining daily quota.
+    return min(46 if done else 1, max(0, 50 - used))
+
+
 def api(path, upload=None, token=None):
     headers = {"User-Agent": "baokaixina/SimpleTranslate/2.2.2 (https://github.com/baokaixina/SimpleTranslate)",
                "Accept": "application/json"}
@@ -229,7 +266,7 @@ def api(path, upload=None, token=None):
         if res.status == 404 and upload is None and path.startswith("/version_file/"):
             return None
         if not 200 <= res.status < 300:
-            print("Modrinth HTTP status", int(res.status), flush=True)
+            print("Modrinth HTTP status", int(res.status), failure_kind(res), flush=True)
             raise ValueError("HTTP failure")
         return json.loads(res.read(16_000_000))
     finally:
@@ -250,7 +287,7 @@ def match(v, n, data):
     require(deps == [(d["project_id"], "required") for d in m["dependencies"]], "Dependency conflict " + n)
     return v["id"]
 
-def reconcile(jars, known):
+def reconcile(jars, known, dates=None):
     project = api("/project/" + PROJECT)
     require(project["id"] == PROJECT and project["slug"] == "simpletranslation"
             and project["status"] == "approved", "Unexpected project")
@@ -261,6 +298,8 @@ def reconcile(jars, known):
     loaders = {x["name"] for x in api("/tag/loader") if "mod" in x["supported_project_types"]}
     versions = api("/project/" + PROJECT + "/version")
     require(set(project["versions"]) == {v["id"] for v in versions}, "Incomplete version list")
+    if dates is not None:
+        dates.extend(v["date_published"] for v in versions)
     found = {}
     for n, data in jars.items():
         m = metadata(n)
@@ -284,11 +323,16 @@ def publish(folder):
     token = os.environ.pop("MODRINTH_UPLOAD_TOKEN", "")
     done = guard(set(jars) - EXCLUDED)
     require(token and token.isascii() and all(32 < ord(c) < 127 for c in token), "Token unavailable")
-    found = reconcile(jars, done)
+    dates = []
+    found = reconcile(jars, done, dates)
     queue = sorted(set(jars) - EXCLUDED - set(found))
     require(len(queue) <= 53, "Scope")
     ids = set(found.values())
-    for n in queue:
+    limit = batch_limit(done, dates)
+    require(limit or not queue, "No remaining daily budget")
+    if len(queue) > limit:
+        print("BATCH", limit, "of", len(queue), "reconcile before continuing", flush=True)
+    for n in queue[:limit]:
         data = jars[n]
         v = api("/version_file/" + digest(data) + "?algorithm=sha512")
         if v is not None:

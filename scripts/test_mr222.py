@@ -21,7 +21,7 @@ versions = sorted({n.split("-")[1] for n in jars})
 
 def version(n, ident):
     m = c.metadata(n)
-    m.update(id=ident, files=[dict(filename=n,primary=True,size=len(jars[n]),
+    m.update(date_published="2020-01-01T00:00:00Z",id=ident, files=[dict(filename=n,primary=True,size=len(jars[n]),
                                     hashes={"sha512":c.digest(jars[n])})])
     return m
 
@@ -75,11 +75,49 @@ class Tests(unittest.TestCase):
         self.calls.append((name, json.loads(meta.get_payload(decode=True))))
         return version(name, f"abcd{len(self.calls):04}")
 
-    def run_mock(self, fn):
+    def run_mock(self, fn, full=False):
         with patch.dict(os.environ, self.env, clear=True), patch.object(c, "api", fn), \
                 patch.object(c, "guard", return_value=self.done), patch.object(c.time, "sleep"), \
                 patch.object(c, "verify", return_value=jars), contextlib.redirect_stdout(self.log):
-            c.main(["publish", str(folder)])
+            if full:
+                with patch.object(c, "batch_limit", return_value=53):
+                    c.main(["publish", str(folder)])
+            else:
+                c.main(["publish", str(folder)])
+
+    def test_visible_budget(self):
+        from datetime import datetime, timezone
+        stamp = datetime.now(timezone.utc).isoformat()
+        self.assertEqual(c.batch_limit({"x":"id"}, [stamp]*49), 1)
+        self.assertEqual(c.batch_limit({"x":"id"}, [stamp]*50), 0)
+        self.assertEqual(c.batch_limit({}, [stamp]*51), 0)
+
+    def test_real_caps(self):
+        names = sorted(set(jars) - c.EXCLUDED)
+        for start, end in [(0,1),(1,47),(47,53)]:
+            self.calls.clear()
+            self.run_mock(self.fake)
+            self.assertEqual([n for n,_ in self.calls], names[start:end])
+            for i,n in enumerate(names[start:end], start):
+                ident = f"Test{i:04}"
+                self.public["/project/FA8IDhfO"]["versions"].append(ident)
+                self.public["/project/FA8IDhfO/version"].append(version(n,ident))
+                self.done[n] = ident
+
+    def test_safe_error(self):
+        for body, label in [(b'{"description":"daily version upload limit reached"}',"DAILY_LIMIT"),
+                            (b'{"description":"Error while parsing JSON: OFFLINE-ONLY"}',"JSON"),
+                            (b'{"error":"invalid_input","description":"OFFLINE-ONLY"}',"INPUT"),
+                            (b'OFFLINE-ONLY',"UNKNOWN")]:
+            with patch.object(c.http.client, "HTTPSConnection") as conn, contextlib.redirect_stdout(self.log):
+                res = conn.return_value.getresponse.return_value
+                res.status = 400
+                res.read.return_value = body
+                with self.assertRaises(ValueError):
+                    c.api("/version", (b"mock","mock"), "OFFLINE-ONLY")
+                self.assertEqual(conn.return_value.request.call_count, 1)
+                self.assertIn("400 "+label, self.log.getvalue())
+                self.assertNotIn("OFFLINE-ONLY", self.log.getvalue())
 
     def test_download_gate(self):
         source = {p.name:p.read_bytes() for p in folder.iterdir()}
@@ -100,7 +138,7 @@ class Tests(unittest.TestCase):
                 c.main(["prepare",str(self.tmp/"bad")])
 
     def test_all(self):
-        self.run_mock(self.fake)
+        self.run_mock(self.fake, full=True)
         self.assertEqual(len(self.calls), 53)
         self.assertEqual(c.MANUAL, EXPECTED)
         self.assertEqual(self.done, {})
@@ -130,7 +168,7 @@ class Tests(unittest.TestCase):
             result = self.fake(path,upload,token)
             if len(self.calls)==2:raise TimeoutError(token)
             return result
-        with self.assertRaises(SystemExit):self.run_mock(fail)
+        with self.assertRaises(SystemExit):self.run_mock(fail, full=True)
         self.assertEqual(len(self.calls),2)
         self.assertEqual(len(self.summary.read_text().splitlines()),1)
         self.assertNotIn("OFFLINE-ONLY", self.log.getvalue())
