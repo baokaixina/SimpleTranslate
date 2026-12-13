@@ -62,6 +62,8 @@ class Tests(unittest.TestCase):
             self.assertIsNone(token)
             if path.startswith("/version_file/"):
                 return None
+            if path == "/user/RBkYYJRa/projects":
+                return [self.public["/project/FA8IDhfO"]]
             return self.public[path]
         self.assertEqual(token, "OFFLINE-ONLY")
         self.assertEqual(path, "/version")
@@ -104,6 +106,34 @@ class Tests(unittest.TestCase):
         self.assertEqual([n for n,_ in self.calls], ["simple_translate-1.12.2-forge-2.2.2.jar"])
         self.assertEqual(self.calls[0][1]["loaders"], ["forge"])
         self.assertEqual(self.calls[0][1]["dependencies"], [{"project_id":"G1ckZuWK", "dependency_type":"required"}])
+
+    def test_verified_continuation(self):
+        from datetime import datetime, timezone
+        stamp = datetime.now(timezone.utc).isoformat()
+        self.done = dict(c.CANARY)
+        n, ident = next(iter(self.done.items()))
+        self.public["/project/FA8IDhfO"]["versions"].append(ident)
+        records = self.public["/project/FA8IDhfO/version"]
+        records.append(version(n,ident))
+        for v in records:
+            v["date_published"] = stamp
+        self.run_mock(self.fake)
+        self.assertEqual([k for k,_ in self.calls], sorted(set(jars)-c.EXCLUDED-set(c.CANARY))[:46])
+        self.assertEqual(len(self.calls),46)
+        self.calls.clear()
+        records[-1]["files"][0]["hashes"]["sha512"] = "wrong"
+        with self.assertRaises(ValueError):
+            self.run_mock(self.fake)
+        self.assertFalse(self.calls)
+
+    def test_owner_project_drift(self):
+        def drift(path, *args):
+            if path == "/user/RBkYYJRa/projects":
+                return []
+            return self.fake(path, *args)
+        with self.assertRaises(ValueError):
+            self.run_mock(drift)
+        self.assertFalse(self.calls)
 
     def test_real_caps(self):
         names = sorted(set(jars) - c.EXCLUDED)
@@ -295,14 +325,14 @@ class Tests(unittest.TestCase):
                 failed = git("rev-parse","HEAD")
                 blob = git("rev-parse","HEAD:"+c.MARKER)
                 git("commit","-qm","reviewed recovery","--allow-empty")
-                mark({},c.RECOVERY_SUBJECT)
-                with self.assertRaises(ValueError):  # wrong failed head
+                mark(c.CANARY,c.RECOVERY_SUBJECT)
+                with self.assertRaises(ValueError):  # wrong canary head
                     c.guard(set(jars))
-                with patch.object(c,"FAILED_HEAD",failed), patch.object(c,"FAILED_MARKER",blob):
-                    self.assertEqual(c.guard(set(jars)), {})
+                with patch.object(c,"CANARY_HEAD",failed), patch.object(c,"CANARY_MARKER",blob):
+                    self.assertEqual(c.guard(set(jars)), c.CANARY)
                     with patch.object(c,"current_head",return_value=failed), self.assertRaises(ValueError):
                         c.guard(set(jars))
-                    with patch.object(c,"FAILED_MARKER","0"*40), self.assertRaises(ValueError):
+                    with patch.object(c,"CANARY_MARKER","0"*40), self.assertRaises(ValueError):
                         c.guard(set(jars))
                     with patch.object(c,"RECOVERY_SUBJECT","different"), self.assertRaises(ValueError):
                         c.guard(set(jars))
@@ -310,7 +340,7 @@ class Tests(unittest.TestCase):
                         c.guard(set(jars))
                     with patch.dict(os.environ,GITHUB_RUN_ATTEMPT="2"), self.assertRaises(ValueError):
                         c.guard(set(jars))
-                    mark({},c.RECOVERY_SUBJECT)
+                    mark(c.CANARY,c.RECOVERY_SUBJECT)
                     with self.assertRaises(ValueError):  # already consumed
                         c.guard(set(jars))
                 os.environ["GITHUB_RUN_ATTEMPT"] = "2"
@@ -321,7 +351,8 @@ class Tests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     c.guard(set(jars))
                 mark({sorted(set(jars)-c.EXCLUDED)[0]:"AbCd1234"})
-                self.assertEqual(len(c.guard(set(jars))), 1)
+                with self.assertRaises(ValueError):
+                    c.guard(set(jars))
 
 if __name__ == "__main__":
     unittest.main()

@@ -149,10 +149,11 @@ def receipts(data, names):
             "Invalid receipts")
     return marker["before"], done
 
-# One use only, after independent owner reconciliation of this exact run.
-FAILED_HEAD = "19994efecba05a785c83d2bb63f3b7ab2f66d5d1"
-FAILED_MARKER = "75d277e753bc9dd34085c2cb96d134585097ba10"
-RECOVERY_SUBJECT = "Resume reconciled run 49118407101"
+# Bind the first continuation to the successful, independently verified Forge upload.
+CANARY = {"simple_translate-1.12.2-forge-2.2.2.jar": "HoUmF1hY"}
+CANARY_HEAD = "ac14f83b0db7f04ee8d0eed9ae0e01812f68f3ce"
+CANARY_MARKER = "534e8f8a06599fa1ae4b13ba464a8fec79d1452b"
+RECOVERY_SUBJECT = "Continue verified run 49119194603"
 
 
 def current_head():
@@ -186,15 +187,16 @@ def guard(names):
             and git("show", "HEAD:" + MARKER) == Path(MARKER).read_text().strip(),
             "Expected existing committed marker")
     _, old = receipts(git("show", "HEAD^:" + MARKER), names)
-    if not old and not done:
+    require(CANARY.items() <= done.items() and old.items() < done.items(),
+            "Resume requires the Forge receipt and strict progress")
+    if not old:
+        require(done == CANARY, "First continuation requires only the Forge receipt")
         # depth=2: HEAD^ is shallow, but its raw commit still identifies every parent.
         headers = git("cat-file", "commit", "HEAD^").split("\n\n", 1)[0].splitlines()
         parents = [line[7:] for line in headers if line.startswith("parent ")]
-        require(parents == [FAILED_HEAD] and git("rev-parse", "HEAD^:" + MARKER) == FAILED_MARKER
+        require(parents == [CANARY_HEAD] and git("rev-parse", "HEAD^:" + MARKER) == CANARY_MARKER
                 and git("show", "-s", "--format=%B", "HEAD") == RECOVERY_SUBJECT,
                 "Unexpected recovery chain")
-    else:
-        require(old.items() < done.items(), "Resume must add reconciled receipt IDs")
     require(current_head() == event["after"], "Branch advanced; reconcile before proceeding")
     return done
 
@@ -247,8 +249,7 @@ def batch_limit(done, dates):
     parsed = [datetime.fromisoformat(d) for d in dates]
     require(all(d.tzinfo is not None for d in parsed), "Timezone required")
     used = sum(d.astimezone(timezone.utc).date() == today for d in parsed)
-    # First use is a single reconciled canary. Later batches require new
-    # verified receipts and a separate owner check of remaining daily quota.
+    # Public UTC-day ceiling. The first server refusal ends the batch.
     return min(46 if done else 1, max(0, 50 - used))
 
 
@@ -302,6 +303,12 @@ def reconcile(jars, known, dates=None):
     versions = api("/project/" + PROJECT + "/version")
     require(set(project["versions"]) == {v["id"] for v in versions}, "Incomplete version list")
     if dates is not None:
+        # Fail closed if the known public project set or its version list has changed.
+        # Hidden uploads and account-specific limits remain server-enforced.
+        projects = api("/user/RBkYYJRa/projects")
+        require(len(projects) == 1 and projects[0]["id"] == PROJECT
+                and set(projects[0]["versions"]) == set(project["versions"]),
+                "Check account-wide usage before continuing")
         dates.extend(v["date_published"] for v in versions)
     found = {}
     for n, data in jars.items():
@@ -331,6 +338,8 @@ def publish(folder):
     queue = sorted(set(jars) - EXCLUDED - set(found))
     require(len(queue) <= 52, "Scope")
     ids = set(found.values())
+    from datetime import datetime, timezone
+    day = datetime.now(timezone.utc).date()
     limit = batch_limit(done, dates)
     require(limit or not queue, "No remaining daily budget")
     if len(queue) > limit:
@@ -341,6 +350,7 @@ def publish(folder):
         if v is not None:
             print("EXISTING", n, match(v, n, data), flush=True)
             continue
+        require(datetime.now(timezone.utc).date() == day, "UTC day changed; reconcile")
         payload = multipart(n, metadata(n), data)
         print("BEGIN", n, flush=True)
         try:
