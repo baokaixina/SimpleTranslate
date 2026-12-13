@@ -1,0 +1,44 @@
+name: SimpleTranslate 2.2.2 CurseForge
+on:
+  push:
+    branches: ['release/curseforge-2.2.2']
+    paths: ['.github/curseforge-222-run.json']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: simpletranslate-curseforge-1588450-222
+  cancel-in-progress: false
+
+jobs:
+  upload:
+    if: >-
+      github.repository == 'baokaixina/SimpleTranslate' &&
+      github.ref == 'refs/heads/release/curseforge-2.2.2' &&
+      github.actor == 'baokaixina' && github.run_attempt == 1 &&
+      !github.event.created && !github.event.deleted && !github.event.forced
+    environment: curseforge-2-2-2
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Check release and simulate all uploads without CurseForge credentials
+        shell: bash
+        env:
+          GH_READ: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          python3 -I scripts/cf222.py prepare "$RUNNER_TEMP/cf222"
+          unset GH_READ
+          python3 -I scripts/check_release.py "$RUNNER_TEMP/cf222"
+          (cd "$RUNNER_TEMP/cf222" && sha256sum --strict --check --quiet SHA256SUMS.txt)
+          python3 -I -B scripts/test_cf222.py "$RUNNER_TEMP/cf222"
+      - name: Verify again and submit sequentially
+        env:
+          CURSEFORGE_UPLOAD_TOKEN: ${{ secrets.CURSEFORGE_UPLOAD_TOKEN }}
+        run: python3 -I scripts/cf222.py publish "$RUNNER_TEMP/cf222"
+
