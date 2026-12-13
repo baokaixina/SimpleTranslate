@@ -60,6 +60,22 @@ class Tests(unittest.TestCase):
                 patch.object(c, "verify", return_value=jars), contextlib.redirect_stdout(self.log):
             c.main(["publish", str(folder)])
 
+    def test_preflight_diagnostics(self):
+        for bad in ("", "bad value", "OFFLINE-ONLY\n\n", "bad\rvalue"):
+            self.env["CURSEFORGE_UPLOAD_TOKEN"] = bad
+            with self.assertRaises(ValueError):
+                self.run_mock(lambda *a: self.fail("unexpected network"))
+            self.assertTrue(self.log.getvalue().endswith("CHECK environment credential\n"))
+        self.env["CURSEFORGE_UPLOAD_TOKEN"] = "OFFLINE-ONLY\r\n"
+        def stop(token):
+            self.assertEqual(token, "OFFLINE-ONLY")
+            raise ValueError()
+        with self.assertRaises(ValueError):
+            self.run_mock(stop)
+        self.assertTrue(self.log.getvalue().endswith("CHECK game versions GET\n"))
+        self.assertNotIn("OFFLINE-ONLY", self.log.getvalue())
+        self.assertFalse(self.calls)
+
     def test_download_gate(self):
         source = {p.name:p.read_bytes() for p in folder.iterdir()}
         assets = [dict(name=n, state="uploaded", size=len(b), digest="sha256:"+c.sha(b),

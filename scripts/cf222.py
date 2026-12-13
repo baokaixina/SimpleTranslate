@@ -197,10 +197,10 @@ def receipts(data, names):
     require(set(done) == set(sorted(names)[:len(done)]), "Expected reconciled sorted prefix")
     return marker["before"], done
 
-# Single-use recovery of the verified, never-started billing failure.
-FAILED_HEAD = "55bca96258a5fbcffa1ec640361f50fbf71cd3ed"
-FAILED_MARKER = "e968dd23a671051f71c4f8fd24dc77bdc891dd23"
-RECOVERY_SUBJECT = "Recover zero-write run 49076733891"
+# One use only, after independent owner reconciliation of this exact run.
+FAILED_HEAD = "0f40d4843b76e9f3b247d43db00b22b18bf7ad61"
+FAILED_MARKER = "292a09c51bbb141b44c9791af8e90057c1514790"
+RECOVERY_SUBJECT = "Resume reconciled run 49117345943"
 
 
 def current_head():
@@ -240,7 +240,7 @@ def guard(names):
         parents = [line[7:] for line in headers if line.startswith("parent ")]
         require(parents == [FAILED_HEAD] and git("rev-parse", "HEAD^:" + MARKER) == FAILED_MARKER
                 and git("show", "-s", "--format=%B", "HEAD") == RECOVERY_SUBJECT,
-                "Not the authorized zero-write recovery")
+                "Unexpected recovery chain")
     else:
         require(old.items() < done.items(), "Resume must add reconciled receipt IDs")
     require(current_head() == event["after"], "Branch advanced; reconcile before proceeding")
@@ -249,9 +249,14 @@ def guard(names):
 def publish(folder):
     jars = verify(folder)
     token = os.environ.pop("CURSEFORGE_UPLOAD_TOKEN", "")
+    print("CHECK branch and marker", flush=True)
     done = guard(set(jars))
+    print("CHECK environment credential", flush=True)
+    token = token.removesuffix("\n").removesuffix("\r")
     require(token and token.isascii() and all(32 < ord(c) < 127 for c in token), "Token unavailable")
+    print("CHECK game versions GET", flush=True)
     rows = api(token)
+    print("CHECK exact target mappings", flush=True)
     plan = {}
     for n in sorted(jars):
         try:
@@ -259,6 +264,7 @@ def publish(folder):
         except Exception:
             print("No POST made; check exact version, loader and Client IDs for", n, flush=True)
             raise
+    print("CHECK distinct version tuples", flush=True)
     require(len({tuple(m["gameVersions"]) for m in plan.values()}) == 53, "Duplicate target IDs")
     ids = set(done.values())
     for n in sorted(plan):
