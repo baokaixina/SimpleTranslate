@@ -1,0 +1,44 @@
+name: SimpleTranslate 2.2.2 Modrinth
+on:
+  push:
+    branches: ['release/modrinth-2.2.2']
+    paths: ['.github/modrinth-222-run.json']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: simpletranslate-modrinth-FA8IDhfO-222
+  cancel-in-progress: false
+
+jobs:
+  upload:
+    if: >-
+      github.repository == 'baokaixina/SimpleTranslate' &&
+      github.ref == 'refs/heads/release/modrinth-2.2.2' &&
+      github.actor == 'baokaixina' && github.run_attempt == 1 &&
+      !github.event.created && !github.event.deleted && !github.event.forced
+    environment: modrinth-2-2-2
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Check release and simulate all uploads without Modrinth credentials
+        shell: bash
+        env:
+          GH_READ: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          python3 -I scripts/mr222.py prepare "$RUNNER_TEMP/mr222"
+          unset GH_READ
+          python3 -I scripts/check_release.py "$RUNNER_TEMP/mr222"
+          (cd "$RUNNER_TEMP/mr222" && sha256sum --strict --check --quiet SHA256SUMS.txt)
+          python3 -I -B scripts/test_mr222.py "$RUNNER_TEMP/mr222"
+      - name: Verify again and submit sequentially
+        env:
+          MODRINTH_UPLOAD_TOKEN: ${{ secrets.MODRINTH_UPLOAD_TOKEN }}
+        run: python3 -I scripts/mr222.py publish "$RUNNER_TEMP/mr222"
+
