@@ -29,7 +29,10 @@ MANUAL = {
     "simple_translate-26.1.2-neoforge-2.2.2.jar": "szaYyfE1",
     "simple_translate-26.2-neoforge-2.2.2.jar": "sSt3Tj4m",
 }
-EXCLUDED = set(MANUAL)
+# Modrinth requires Minecraft >= 18w43b for the ordinary fabric tag.
+# Keep this verified binary out of uploads and receipts until separately reviewed.
+HELD = {"simple_translate-1.12.2-fabric-2.2.2.jar"}
+EXCLUDED = set(MANUAL) | HELD
 NOTES = """修复 HUD 快捷键模式下的意外请求、Shift 与动态物品提示漏译、告示牌译文未刷新等问题。改善旧版兼容性及依赖打包。
 Fixed unintended HUD requests in shortcut mode, missing Shift and dynamic tooltip text, and stale sign translations. Improved legacy compatibility and dependency packaging."""
 
@@ -121,7 +124,7 @@ def verify(folder):
                 require(b"mixinbooter@" in jar.read("mcmod.info"), "MixinBooter metadata")
         jars[name] = data
     require(len(jars) == 56, "Upload scope")
-    print("Verified 56; three manual submissions excluded; maximum 53", flush=True)
+    print("Verified 56; three manual submissions excluded; Fabric 1.12.2 held; maximum 52", flush=True)
     return jars
 def multipart(name, meta, data):
     boundary = secrets.token_hex(24)
@@ -147,9 +150,9 @@ def receipts(data, names):
     return marker["before"], done
 
 # One use only, after independent owner reconciliation of this exact run.
-FAILED_HEAD = "5c2527d0e2c53825cbffa42d67441b932863f437"
-FAILED_MARKER = "70b7e3d363250831bba8beacad97921959f44d2d"
-RECOVERY_SUBJECT = "Resume reconciled run 49117346274"
+FAILED_HEAD = "19994efecba05a785c83d2bb63f3b7ab2f66d5d1"
+FAILED_MARKER = "75d277e753bc9dd34085c2cb96d134585097ba10"
+RECOVERY_SUBJECT = "Resume reconciled run 49118407101"
 
 
 def current_head():
@@ -326,7 +329,7 @@ def publish(folder):
     dates = []
     found = reconcile(jars, done, dates)
     queue = sorted(set(jars) - EXCLUDED - set(found))
-    require(len(queue) <= 53, "Scope")
+    require(len(queue) <= 52, "Scope")
     ids = set(found.values())
     limit = batch_limit(done, dates)
     require(limit or not queue, "No remaining daily budget")

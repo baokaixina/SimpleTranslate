@@ -80,7 +80,7 @@ class Tests(unittest.TestCase):
                 patch.object(c, "guard", return_value=self.done), patch.object(c.time, "sleep"), \
                 patch.object(c, "verify", return_value=jars), contextlib.redirect_stdout(self.log):
             if full:
-                with patch.object(c, "batch_limit", return_value=53):
+                with patch.object(c, "batch_limit", return_value=52):
                     c.main(["publish", str(folder)])
             else:
                 c.main(["publish", str(folder)])
@@ -92,9 +92,22 @@ class Tests(unittest.TestCase):
         self.assertEqual(c.batch_limit({"x":"id"}, [stamp]*50), 0)
         self.assertEqual(c.batch_limit({}, [stamp]*51), 0)
 
+    def test_hold_only_legacy_fabric(self):
+        held = "simple_translate-1.12.2-fabric-2.2.2.jar"
+        self.assertEqual(c.HELD, {held})
+        self.assertEqual(c.EXCLUDED, set(EXPECTED) | {held})
+        self.assertEqual(c.digest(jars[held]), "e5dcf5a3efbbb0befcafdfe368f1b9f4a2a6946422ef59f1dd401759a76f5c34a6b72fc0f08e080fc6f72ee48c5f29b04dbd84379868ecc273fb88a7ba588a31")
+        with self.assertRaises(ValueError):
+            c.receipts(json.dumps(dict(confirm="FA8IDhfO/v2.2.2/listed", before="a"*40,
+                                       submitted={held:"AbCd1234"})), set(jars)-c.EXCLUDED)
+        self.run_mock(self.fake)
+        self.assertEqual([n for n,_ in self.calls], ["simple_translate-1.12.2-forge-2.2.2.jar"])
+        self.assertEqual(self.calls[0][1]["loaders"], ["forge"])
+        self.assertEqual(self.calls[0][1]["dependencies"], [{"project_id":"G1ckZuWK", "dependency_type":"required"}])
+
     def test_real_caps(self):
         names = sorted(set(jars) - c.EXCLUDED)
-        for start, end in [(0,1),(1,47),(47,53)]:
+        for start, end in [(0,1),(1,47),(47,52)]:
             self.calls.clear()
             self.run_mock(self.fake)
             self.assertEqual([n for n,_ in self.calls], names[start:end])
@@ -139,15 +152,15 @@ class Tests(unittest.TestCase):
 
     def test_all(self):
         self.run_mock(self.fake, full=True)
-        self.assertEqual(len(self.calls), 53)
+        self.assertEqual(len(self.calls), 52)
         self.assertEqual(c.MANUAL, EXPECTED)
         self.assertEqual(self.done, {})
-        self.assertEqual([n for n, _ in self.calls], sorted(set(jars) - set(EXPECTED)))
+        self.assertEqual([n for n, _ in self.calls], sorted(set(jars) - set(EXPECTED) - c.HELD))
         for name in EXPECTED:
             self.assertNotIn(name, dict(self.calls))
-        self.assertEqual({n for n, _ in self.calls}, set(jars) - set(EXPECTED))
+        self.assertEqual({n for n, _ in self.calls}, set(jars) - set(EXPECTED) - c.HELD)
         self.assertIn("simple_translate-26.1.1-neoforge-2.2.2.jar", dict(self.calls))
-        self.assertEqual(len(self.summary.read_text().splitlines()), 53)
+        self.assertEqual(len(self.summary.read_text().splitlines()), 52)
         self.assertNotIn("OFFLINE-ONLY", self.log.getvalue())
         for n, m in self.calls:
             _, mc, loader, _ = n.split("-")
@@ -307,7 +320,7 @@ class Tests(unittest.TestCase):
                 mark({})
                 with self.assertRaises(ValueError):
                     c.guard(set(jars))
-                mark({sorted(jars)[0]:"AbCd1234"})
+                mark({sorted(set(jars)-c.EXCLUDED)[0]:"AbCd1234"})
                 self.assertEqual(len(c.guard(set(jars))), 1)
 
 if __name__ == "__main__":
