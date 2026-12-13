@@ -24,8 +24,12 @@ RELEASE = 479545818
 PROJECT = "FA8IDhfO"
 HOST = "api.modrinth.com"
 LABEL = {"forge": "Forge", "neoforge": "NeoForge", "fabric": "Fabric"}
-FIXED = "simple_translate-26.1.2-fabric-2.2.2.jar"
-EXCLUDED = {FIXED}
+MANUAL = {
+    "simple_translate-26.1.2-fabric-2.2.2.jar": "mh8FrHkm",
+    "simple_translate-26.1.2-neoforge-2.2.2.jar": "szaYyfE1",
+    "simple_translate-26.2-neoforge-2.2.2.jar": "sSt3Tj4m",
+}
+EXCLUDED = set(MANUAL)
 NOTES = """修复 HUD 快捷键模式下的意外请求、Shift 与动态物品提示漏译、告示牌译文未刷新等问题。改善旧版兼容性及依赖打包。
 Fixed unintended HUD requests in shortcut mode, missing Shift and dynamic tooltip text, and stale sign translations. Improved legacy compatibility and dependency packaging."""
 
@@ -117,7 +121,7 @@ def verify(folder):
                 require(b"mixinbooter@" in jar.read("mcmod.info"), "MixinBooter metadata")
         jars[name] = data
     require(len(jars) == 56, "Upload scope")
-    print("Verified 56; Fabric 26.1.2 is never uploaded; maximum 55", flush=True)
+    print("Verified 56; three manual submissions excluded; maximum 53", flush=True)
     return jars
 def multipart(name, meta, data):
     boundary = secrets.token_hex(24)
@@ -142,6 +146,26 @@ def receipts(data, names):
             "Invalid receipts")
     return marker["before"], done
 
+# Single-use recovery of the verified, never-started billing failure.
+FAILED_HEAD = "d07674536eab5c3b3062c2ca1aa3e2c27cde4fca"
+FAILED_MARKER = "02946f52ac271130516755fa212008849fc8884f"
+RECOVERY_SUBJECT = "Recover zero-write run 49076807293"
+
+
+def current_head():
+    # Anonymous, fixed public repository. Never pass job secrets to remote Git.
+    ref = "refs/heads/" + BRANCH
+    line = subprocess.check_output(
+        ["git", "-c", "credential.helper=", "ls-remote", "--exit-code", "--refs",
+         "https://github.com/" + REPO + ".git", ref],
+        env={"PATH": os.environ["PATH"], "GIT_TERMINAL_PROMPT": "0",
+             "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.devnull},
+        text=True, timeout=30).strip()
+    commit, branch = line.split()
+    require(branch == ref, "Unexpected branch")
+    return commit
+
+
 def guard(names):
     def git(*args):
         return subprocess.check_output(["git", *args], text=True).strip()
@@ -154,11 +178,21 @@ def guard(names):
     require(git("rev-parse", "HEAD") == event["after"] == os.environ["GITHUB_SHA"]
             and git("show", "-s", "--format=%P", "HEAD") == event["before"] == before
             and git("diff", "--name-only", "HEAD^", "HEAD") == MARKER, "Expected one marker-only commit")
-    if git("ls-tree", "--name-only", "HEAD^", "--", MARKER):
-        _, old = receipts(git("show", "HEAD^:" + MARKER), names)
-        require(old.items() < done.items(), "Resume must add reconciled receipt IDs")
+    require(os.environ["GITHUB_ACTOR"] == "baokaixina"
+            and git("ls-tree", "--name-only", "HEAD^", "--", MARKER) == MARKER
+            and git("show", "HEAD:" + MARKER) == Path(MARKER).read_text().strip(),
+            "Expected existing committed marker")
+    _, old = receipts(git("show", "HEAD^:" + MARKER), names)
+    if not old and not done:
+        # depth=2: HEAD^ is shallow, but its raw commit still identifies every parent.
+        headers = git("cat-file", "commit", "HEAD^").split("\n\n", 1)[0].splitlines()
+        parents = [line[7:] for line in headers if line.startswith("parent ")]
+        require(parents == [FAILED_HEAD] and git("rev-parse", "HEAD^:" + MARKER) == FAILED_MARKER
+                and git("show", "-s", "--format=%B", "HEAD") == RECOVERY_SUBJECT,
+                "Not the authorized zero-write recovery")
     else:
-        require(not done, "Initial marker requires empty submitted map")
+        require(old.items() < done.items(), "Resume must add reconciled receipt IDs")
+    require(current_head() == event["after"], "Branch advanced; reconcile before proceeding")
     return done
 
 
@@ -242,17 +276,17 @@ def reconcile(jars, known):
                 found[n] = match(v, n, data)
         if n in found:
             print("EXISTING", n, found[n], flush=True)
-    require(found.get(FIXED) == "mh8FrHkm" and known.items() <= found.items(), "Missing known receipt")
+    require(MANUAL.items() <= found.items() and known.items() <= found.items(), "Missing known receipt")
     return found
 
 def publish(folder):
     jars = verify(folder)
-    done = guard(set(jars) - EXCLUDED)
     token = os.environ.pop("MODRINTH_UPLOAD_TOKEN", "")
+    done = guard(set(jars) - EXCLUDED)
     require(token and token.isascii() and all(32 < ord(c) < 127 for c in token), "Token unavailable")
     found = reconcile(jars, done)
     queue = sorted(set(jars) - EXCLUDED - set(found))
-    require(len(queue) <= 55, "Scope")
+    require(len(queue) <= 53, "Scope")
     ids = set(found.values())
     for n in queue:
         data = jars[n]

@@ -25,14 +25,20 @@ def version(n, ident):
                                     hashes={"sha512":c.digest(jars[n])})])
     return m
 
+EXPECTED = {
+    "simple_translate-26.1.2-fabric-2.2.2.jar": "mh8FrHkm",
+    "simple_translate-26.1.2-neoforge-2.2.2.jar": "szaYyfE1",
+    "simple_translate-26.2-neoforge-2.2.2.jar": "sSt3Tj4m",
+}
+
 def fixture():
     return {"/project/FA8IDhfO":dict(id=c.PROJECT,slug="simpletranslation",status="approved",
-                                    versions=["mh8FrHkm"]),
+                                    versions=list(EXPECTED.values())),
             "/project/mixinbooter":dict(id="G1ckZuWK",slug="mixinbooter",status="approved"),
             "/project/fabric-api":dict(id="P7dR8mSH",slug="fabric-api",status="approved"),
             "/tag/game_version":[dict(version=v,version_type="release") for v in versions],
             "/tag/loader":[dict(name=l,supported_project_types=["mod"]) for l in c.LABEL],
-            "/project/FA8IDhfO/version":[version(c.FIXED,"mh8FrHkm")]}
+            "/project/FA8IDhfO/version":[version(n,i) for n,i in EXPECTED.items()]}
 
 class Tests(unittest.TestCase):
     def setUp(self):
@@ -95,9 +101,15 @@ class Tests(unittest.TestCase):
 
     def test_all(self):
         self.run_mock(self.fake)
-        self.assertEqual(len(self.calls), 55)
-        self.assertEqual({n for n, _ in self.calls}, set(jars) - {c.FIXED})
-        self.assertEqual(len(self.summary.read_text().splitlines()), 55)
+        self.assertEqual(len(self.calls), 53)
+        self.assertEqual(c.MANUAL, EXPECTED)
+        self.assertEqual(self.done, {})
+        self.assertEqual([n for n, _ in self.calls], sorted(set(jars) - set(EXPECTED)))
+        for name in EXPECTED:
+            self.assertNotIn(name, dict(self.calls))
+        self.assertEqual({n for n, _ in self.calls}, set(jars) - set(EXPECTED))
+        self.assertIn("simple_translate-26.1.1-neoforge-2.2.2.jar", dict(self.calls))
+        self.assertEqual(len(self.summary.read_text().splitlines()), 53)
         self.assertNotIn("OFFLINE-ONLY", self.log.getvalue())
         for n, m in self.calls:
             _, mc, loader, _ = n.split("-")
@@ -137,6 +149,36 @@ class Tests(unittest.TestCase):
         with self.assertRaises(ValueError):self.run_mock(self.fake)
         self.assertFalse(self.calls)
 
+    def test_manual_records_required_before_post(self):
+        for i, name in enumerate(EXPECTED):
+            for field in ("hash", "id", "missing"):
+                with self.subTest(name=name, field=field):
+                    self.public = fixture()
+                    versions = self.public["/project/FA8IDhfO/version"]
+                    ids = self.public["/project/FA8IDhfO"]["versions"]
+                    if field == "hash":
+                        versions[i]["files"][0]["hashes"]["sha512"] = "bad"
+                    elif field == "id":
+                        versions[i]["id"] = ids[i] = "wrong123"
+                    else:
+                        versions.pop(i)
+                        ids.pop(i)
+                    with self.assertRaises(ValueError):
+                        self.run_mock(self.fake)
+                    self.assertFalse(self.calls)
+
+    def test_new_2611_match_skipped_or_conflict_stops(self):
+        n = "simple_translate-26.1.1-neoforge-2.2.2.jar"
+        v = version(n,"Extra123")
+        self.public["/project/FA8IDhfO/version"].append(v)
+        self.public["/project/FA8IDhfO"]["versions"].append(v["id"])
+        with patch.object(c, "api", self.fake), contextlib.redirect_stdout(self.log):
+            self.assertEqual(c.reconcile(jars, {}), {**EXPECTED, n:v["id"]})
+            v["files"][0]["hashes"]["sha512"] = "mismatch"
+            with self.assertRaises(ValueError):
+                c.reconcile(jars, {})
+        self.assertFalse(self.calls)
+
     def test_missing_tag(self):
         self.public["/tag/game_version"].pop()
         with self.assertRaises(ValueError):self.run_mock(self.fake)
@@ -144,7 +186,7 @@ class Tests(unittest.TestCase):
 
     def test_hash_lookup_conflict(self):
         def conflict(path,upload=None,token=None):
-            if path.startswith("/version_file/"):return version(c.FIXED,"mh8FrHkm")
+            if path.startswith("/version_file/"):return version("simple_translate-26.1.2-fabric-2.2.2.jar","mh8FrHkm")
             return self.fake(path,upload,token)
         with self.assertRaises(ValueError):self.run_mock(conflict)
         self.assertFalse(self.calls)
@@ -181,21 +223,45 @@ class Tests(unittest.TestCase):
             p = Path(c.MARKER)
             p.parent.mkdir()
             event = self.tmp / "event.json"
-            def mark(done):
+            def mark(done, subject="marker"):
                 before = git("rev-parse","HEAD")
                 p.write_text(json.dumps(dict(confirm="FA8IDhfO/v2.2.2/listed",
                                              before=before,submitted=done)))
                 git("add",c.MARKER)
-                git("commit","-qm","marker")
+                git("commit","-qm",subject)
                 after = git("rev-parse","HEAD")
                 os.environ["GITHUB_SHA"] = after
                 event.write_text(json.dumps(dict(before=before,after=after,forced=False,
                                                  created=False,deleted=False)))
             with patch.dict(os.environ,dict(GITHUB_ACTIONS="true",GITHUB_REPOSITORY=c.REPO,
                     GITHUB_REF="refs/heads/"+c.BRANCH,GITHUB_EVENT_NAME="push",
-                    GITHUB_RUN_ATTEMPT="1",GITHUB_EVENT_PATH=str(event))):
+                    GITHUB_RUN_ATTEMPT="1",GITHUB_EVENT_PATH=str(event),
+                    GITHUB_ACTOR="baokaixina")), patch.object(c,"current_head",
+                    side_effect=lambda:git("rev-parse","HEAD")):
                 mark({})
-                self.assertEqual(c.guard(set(jars)), {})
+                with self.assertRaises(ValueError):  # no marker deletion/recreation
+                    c.guard(set(jars))
+                failed = git("rev-parse","HEAD")
+                blob = git("rev-parse","HEAD:"+c.MARKER)
+                git("commit","-qm","reviewed recovery","--allow-empty")
+                mark({},c.RECOVERY_SUBJECT)
+                with self.assertRaises(ValueError):  # wrong failed head
+                    c.guard(set(jars))
+                with patch.object(c,"FAILED_HEAD",failed), patch.object(c,"FAILED_MARKER",blob):
+                    self.assertEqual(c.guard(set(jars)), {})
+                    with patch.object(c,"current_head",return_value=failed), self.assertRaises(ValueError):
+                        c.guard(set(jars))
+                    with patch.object(c,"FAILED_MARKER","0"*40), self.assertRaises(ValueError):
+                        c.guard(set(jars))
+                    with patch.object(c,"RECOVERY_SUBJECT","different"), self.assertRaises(ValueError):
+                        c.guard(set(jars))
+                    with patch.dict(os.environ,GITHUB_ACTOR="other"), self.assertRaises(ValueError):
+                        c.guard(set(jars))
+                    with patch.dict(os.environ,GITHUB_RUN_ATTEMPT="2"), self.assertRaises(ValueError):
+                        c.guard(set(jars))
+                    mark({},c.RECOVERY_SUBJECT)
+                    with self.assertRaises(ValueError):  # already consumed
+                        c.guard(set(jars))
                 os.environ["GITHUB_RUN_ATTEMPT"] = "2"
                 with self.assertRaises(ValueError):
                     c.guard(set(jars))
