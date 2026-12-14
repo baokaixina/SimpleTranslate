@@ -124,7 +124,7 @@ def verify(folder):
                 require(b"mixinbooter@" in jar.read("mcmod.info"), "MixinBooter metadata")
         jars[name] = data
     require(len(jars) == 56, "Upload scope")
-    print("Verified 56; three manual submissions excluded; Fabric 1.12.2 held; maximum 52", flush=True)
+    print("Verified 56; legacy-only final pass; maximum one", flush=True)
     return jars
 def multipart(name, meta, data):
     boundary = secrets.token_hex(24)
@@ -205,6 +205,12 @@ def valid_id(v):
     return isinstance(v, str) and bool(re.fullmatch("[A-Za-z0-9]{8}", v))
 
 def metadata(name):
+    if name in HELD:
+        return dict(project_id=PROJECT, name="SimpleTranslate 2.2.2 - Legacy Fabric 1.12.2",
+                    version_number="2.2.2-legacy-fabric-1.12.2", version_type="release",
+                    loaders=["legacy-fabric"], game_versions=["1.12.2"], status="listed",
+                    featured=False, environment="client_only", changelog=NOTES, dependencies=[],
+                    file_parts=["file"], primary_file="file")
     _, mc, loader, _ = name.split("-")
     deps = []
     if loader == "fabric" and mc != "1.12.2":
@@ -318,6 +324,8 @@ def reconcile(jars, known, dates=None):
         h = digest(data)
         for v in versions:
             if (v["version_number"] == m["version_number"]
+                    or (n in HELD and v["version_number"].startswith("2.2.2")
+                        and "fabric" in v["loaders"] and mc in v["game_versions"])
                     or (v["version_number"].startswith("2.2.2") and loader in v["loaders"]
                         and mc in v["game_versions"])
                     or any(f["filename"] == n or f["hashes"]["sha512"] == h for f in v["files"])):
@@ -335,8 +343,10 @@ def publish(folder):
     require(token and token.isascii() and all(32 < ord(c) < 127 for c in token), "Token unavailable")
     dates = []
     found = reconcile(jars, done, dates)
-    queue = sorted(set(jars) - EXCLUDED - set(found))
-    require(len(queue) <= 52, "Scope")
+    require(set(done) == set(jars) - EXCLUDED and len(done) == 52, "52 verified automated receipts required")
+    require(set(jars) - HELD <= found.keys(), "Other 55 files must match")
+    queue = sorted(HELD - set(found))
+    require(len(queue) <= 1, "Scope")
     ids = set(found.values())
     from datetime import datetime, timezone
     day = datetime.now(timezone.utc).date()
