@@ -18,6 +18,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.SignBlockEntity;
 import net.minecraft.world.level.block.entity.SignText;
+import net.minecraft.world.level.block.entity.SignTextSlot;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 
@@ -142,7 +143,7 @@ public final class SignTranslationHelper {
     }
 
     public static String[] readSignLinesForSelection(SignBlockEntity sign, boolean front) {
-        return sign == null ? new String[0] : readSignLines(sign.getText(front));
+        return sign == null ? new String[0] : readSignLines(signText(sign, front));
     }
 
     public static boolean hasEnglishOnSelectionLines(String[] lines) {
@@ -278,12 +279,12 @@ public final class SignTranslationHelper {
                 return new TranslationResult(null, false);
             }
 
-            String[] originalLines = readSignLines(sign.getText(front));
+            String[] originalLines = readSignLines(signText(sign, front));
             if (!containsEnglishOnLines(originalLines)) {
                 return new TranslationResult(null, false);
             }
 
-            List<Component> originalComponents = readSignComponents(sign.getText(front));
+            List<Component> originalComponents = readSignComponents(signText(sign, front));
             String signStateKey = createSignStateKey(currentDimensionId(), sign.getBlockPos(), front,
                     originalLines, originalComponents);
             Component[] byComponents = SIGN_COMPONENT_CACHE.get(signStateKey);
@@ -846,12 +847,12 @@ public final class SignTranslationHelper {
             BlockPos pos = sign.getBlockPos();
 
             if (hasEnglishText(sign, true)) {
-                SignText text = sign.getText(true);
+                SignText text = signText(sign, true);
                 String[] lines = readSignLines(text);
                 contexts.add(new SignContext(pos, true, lines, readSignComponents(text), contexts.size()));
             }
             if (hasEnglishText(sign, false)) {
-                SignText text = sign.getText(false);
+                SignText text = signText(sign, false);
                 String[] lines = readSignLines(text);
                 contexts.add(new SignContext(pos, false, lines, readSignComponents(text), contexts.size()));
             }
@@ -1161,7 +1162,7 @@ public final class SignTranslationHelper {
     }
 
     private static boolean hasEnglishText(SignBlockEntity sign, boolean front) {
-        return containsEnglishOnLines(readSignLines(sign.getText(front)));
+        return containsEnglishOnLines(readSignLines(signText(sign, front)));
     }
 
     private static boolean containsEnglishOnLines(String[] lines) {
@@ -1184,10 +1185,15 @@ public final class SignTranslationHelper {
         return level.getBlockEntity(pos) instanceof SignBlockEntity sign ? sign : null;
     }
 
+    private static SignText signText(SignBlockEntity sign, boolean front) {
+        return sign == null ? null : sign.getText(front ? SignTextSlot.FRONT : SignTextSlot.BACK);
+    }
+
     private static String[] readSignLines(SignText signText) {
         String[] lines = new String[4];
         for (int i = 0; i < 4; i++) {
-            Component message = signText.getMessage(i, Minecraft.getInstance().isTextFilteringEnabled());
+            List<Component> messages = signText.getMessages(Minecraft.getInstance().isTextFilteringEnabled());
+            Component message = i < messages.size() ? messages.get(i) : null;
             lines[i] = message == null ? "" : message.getString();
         }
         return lines;
@@ -1196,7 +1202,8 @@ public final class SignTranslationHelper {
     private static List<Component> readSignComponents(SignText signText) {
         List<Component> components = new ArrayList<>(4);
         for (int i = 0; i < 4; i++) {
-            Component message = signText == null ? null : signText.getMessage(i, Minecraft.getInstance().isTextFilteringEnabled());
+            List<Component> messages = signText == null ? List.of() : signText.getMessages(Minecraft.getInstance().isTextFilteringEnabled());
+            Component message = i < messages.size() ? messages.get(i) : null;
             components.add(message == null ? Component.empty() : message);
         }
         return components;
@@ -1206,7 +1213,7 @@ public final class SignTranslationHelper {
         Minecraft minecraft = Minecraft.getInstance();
         if (minecraft != null && minecraft.level != null
                 && pos != null && minecraft.level.getBlockEntity(pos) instanceof SignBlockEntity sign) {
-            return readSignComponents(sign.getText(front));
+            return readSignComponents(signText(sign, front));
         }
         return signLineComponents(fallbackLines);
     }

@@ -77,7 +77,7 @@ public final class SignContextSelectionManager {
             return;
         }
 
-        boolean front = sign.isFacingFrontText(minecraft.player);
+        boolean front = sign.getSlotPlayerIsFacing(minecraft.player) == net.minecraft.world.level.block.entity.SignTextSlot.FRONT;
         String[] lines = SignTranslationHelper.readSignLinesForSelection(sign, front);
 
         pruneStaleSelections(minecraft.level);
