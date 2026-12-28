@@ -88,7 +88,7 @@ public class HoverTooltipMixin {
     }
 
     @Inject(
-            method = "tooltip(Lnet/minecraft/client/gui/Font;Ljava/util/List;IILnet/minecraft/client/gui/screens/inventory/tooltip/ClientTooltipPositioner;Lnet/minecraft/resources/Identifier;Lnet/minecraft/world/item/ItemStack;)V",
+            method = "tooltip(Lnet/minecraft/client/gui/Font;Ljava/util/List;IILnet/minecraft/client/gui/screens/inventory/tooltip/ClientTooltipPositioner;Lnet/minecraft/resources/Identifier;Z)V",
             at = @At("TAIL"),
             require = 0)
     private void simple_translate$renderPendingTranslationGlow(Font font,
@@ -96,7 +96,8 @@ public class HoverTooltipMixin {
                                                                int mouseX, int mouseY,
                                                                ClientTooltipPositioner positioner,
                                                                Identifier texture,
-                                                               ItemStack stack, CallbackInfo ci) {
+                                                               boolean unused,
+                                                               CallbackInfo ci) {
         if (!TooltipTranslationController.consumePendingGlow()) {
             return;
         }
@@ -112,44 +113,6 @@ public class HoverTooltipMixin {
             Font font, List<Component> components, Optional<?> image,
             int mouseX, int mouseY, Identifier texture, CallbackInfo ci) {
         simple_translate$captureItemFrame(components);
-    }
-
-    /** Marks decorated item submissions that use the default tooltip texture. */
-    @Inject(
-            method = "setTooltipForNextFrame(Lnet/minecraft/client/gui/Font;Ljava/util/List;Ljava/util/Optional;Lnet/minecraft/world/item/ItemStack;II)V",
-            at = @At("HEAD"), require = 1)
-    private void simple_translate$beginDecoratedItemStackSubmission(
-            Font font, List<Component> components, java.util.Optional<?> image, ItemStack stack,
-            int mouseX, int mouseY, CallbackInfo ci) {
-        TooltipTranslationController.beginItemTooltipSubmission();
-    }
-
-    @Inject(
-            method = "setTooltipForNextFrame(Lnet/minecraft/client/gui/Font;Ljava/util/List;Ljava/util/Optional;Lnet/minecraft/world/item/ItemStack;II)V",
-            at = @At("RETURN"), require = 1)
-    private void simple_translate$endDecoratedItemStackSubmission(
-            Font font, List<Component> components, java.util.Optional<?> image, ItemStack stack,
-            int mouseX, int mouseY, CallbackInfo ci) {
-        TooltipTranslationController.endItemTooltipSubmission();
-    }
-
-    /** Marks decorated item submissions that provide an explicit tooltip texture. */
-    @Inject(
-            method = "setTooltipForNextFrame(Lnet/minecraft/client/gui/Font;Ljava/util/List;Ljava/util/Optional;Lnet/minecraft/world/item/ItemStack;IILnet/minecraft/resources/Identifier;)V",
-            at = @At("HEAD"), require = 1)
-    private void simple_translate$beginTexturedDecoratedItemStackSubmission(
-            Font font, List<Component> components, java.util.Optional<?> image, ItemStack stack,
-            int mouseX, int mouseY, Identifier texture, CallbackInfo ci) {
-        TooltipTranslationController.beginItemTooltipSubmission();
-    }
-
-    @Inject(
-            method = "setTooltipForNextFrame(Lnet/minecraft/client/gui/Font;Ljava/util/List;Ljava/util/Optional;Lnet/minecraft/world/item/ItemStack;IILnet/minecraft/resources/Identifier;)V",
-            at = @At("RETURN"), require = 1)
-    private void simple_translate$endTexturedDecoratedItemStackSubmission(
-            Font font, List<Component> components, java.util.Optional<?> image, ItemStack stack,
-            int mouseX, int mouseY, Identifier texture, CallbackInfo ci) {
-        TooltipTranslationController.endItemTooltipSubmission();
     }
 
     /** The ItemStack overload proves that its delegated Component list is an item tooltip. */
@@ -233,50 +196,19 @@ public class HoverTooltipMixin {
     }
 
     @WrapMethod(
-            method = "tooltip(Lnet/minecraft/client/gui/Font;Ljava/util/List;IILnet/minecraft/client/gui/screens/inventory/tooltip/ClientTooltipPositioner;Lnet/minecraft/resources/Identifier;)V",
+            method = "tooltip(Lnet/minecraft/client/gui/Font;Ljava/util/List;IILnet/minecraft/client/gui/screens/inventory/tooltip/ClientTooltipPositioner;Lnet/minecraft/resources/Identifier;Z)V",
             require = 1)
     private void simple_translate$renderItemTooltipFrame(
             Font font, List<ClientTooltipComponent> components, int mouseX, int mouseY,
-            ClientTooltipPositioner positioner, Identifier texture, Operation<Void> original) {
-        int state = simple_translate$openItemTooltipFrame(components, false);
-        try {
-            original.call(font, components, mouseX, mouseY, positioner, texture);
-        } finally {
-            simple_translate$closeItemTooltipFrame(state);
-        }
-    }
-
-    /**
-     * NeoForge adds its own overload so it can fire RenderTooltipEvent with the
-     * stack, the deferred tooltip calls that overload, and it does not delegate
-     * to the vanilla one. Without this wrapper no item-tooltip frame is ever
-     * opened on NeoForge: the vanilla method still exists, so require = 1 stays
-     * satisfied and nothing reports a problem, but nothing calls it either.
-     */
-    @WrapMethod(
-            method = "tooltip(Lnet/minecraft/client/gui/Font;Ljava/util/List;IILnet/minecraft/client/gui/screens/inventory/tooltip/ClientTooltipPositioner;Lnet/minecraft/resources/Identifier;Lnet/minecraft/world/item/ItemStack;)V",
-            require = 1)
-    private void simple_translate$renderItemTooltipFrameWithStack(
-            Font font, List<ClientTooltipComponent> components, int mouseX, int mouseY,
-            ClientTooltipPositioner positioner, Identifier texture, ItemStack stack, Operation<Void> original) {
-        int state = simple_translate$openItemTooltipFrame(components, stack != null && !stack.isEmpty());
-        try {
-            original.call(font, components, mouseX, mouseY, positioner, texture, stack);
-        } finally {
-            simple_translate$closeItemTooltipFrame(state);
-        }
-    }
-
-    /** Bit 0: a dedicated item-tooltip frame is open. Bit 1: capture is suppressed. */
-    @Unique
-    private int simple_translate$openItemTooltipFrame(List<ClientTooltipComponent> components, boolean hasStack) {
-        boolean itemSubmission = hasStack || simple_translate$pendingItemSubmission;
+            ClientTooltipPositioner positioner, Identifier texture, boolean unused,
+            Operation<Void> original) {
+        boolean itemSubmission = simple_translate$pendingItemSubmission;
         String frameKey = simple_translate$pendingItemFrameKey;
         boolean request = simple_translate$pendingItemFrameRequest;
         List<Component> submittedRows = simple_translate$pendingItemRows;
         List<Component> finalTextRows = itemSubmission ? simple_translate$finalTextRows(components) : List.of();
         if (itemSubmission && TooltipTranslationController.shouldCaptureItemFrame(finalTextRows)) {
-            // The current target defers a post-decoration ClientTooltipComponent
+            // Minecraft 1.21.11 defers a post-decoration ClientTooltipComponent
             // document. Probe and key the cache from those exact visual rows,
             // not the earlier Component submission: resource-pack resolution,
             // Alt/Shift decorators and third-party tooltip hooks may have
@@ -309,16 +241,15 @@ public class HoverTooltipMixin {
         TooltipTranslationController.armPendingGlowIf(
                 itemSubmission && itemFrameStarted && !hasSnapshot && (request || pending));
         simple_translate$clearPendingItemFrame();
-        return (itemFrameStarted ? 1 : 0) | (itemFrameSuppressed ? 2 : 0);
-    }
-
-    @Unique
-    private void simple_translate$closeItemTooltipFrame(int state) {
-        if ((state & 1) != 0) {
-            GuiTranslationHelper.endDetachedFrame((GuiGraphicsExtractor) (Object) this);
-        }
-        if ((state & 2) != 0) {
-            GuiTranslationHelper.endCaptureSuppression();
+        try {
+            original.call(font, components, mouseX, mouseY, positioner, texture, unused);
+        } finally {
+            if (itemFrameStarted) {
+                GuiTranslationHelper.endDetachedFrame((GuiGraphicsExtractor) (Object) this);
+            }
+            if (itemFrameSuppressed) {
+                GuiTranslationHelper.endCaptureSuppression();
+            }
         }
     }
 

@@ -103,7 +103,7 @@ public class GuiGraphicsTranslationMixin {
     }
 
     @ModifyVariable(
-            method = "textWithWordWrap(Lnet/minecraft/client/gui/Font;Lnet/minecraft/network/chat/FormattedText;IIII)V",
+            method = "textWithWordWrap(Lnet/minecraft/client/gui/Font;Lnet/minecraft/network/chat/FormattedText;IIIIZ)I",
             at = @At("HEAD"), argsOnly = true, ordinal = 0, require = 1)
     private FormattedText simple_translate$translateWrapped(FormattedText text) {
         return GuiTranslationHelper.enterDirectDraw("wordwrap.formatted")
@@ -114,16 +114,16 @@ public class GuiGraphicsTranslationMixin {
                     "text(Lnet/minecraft/client/gui/Font;Lnet/minecraft/network/chat/Component;IIIZ)V",
                     "text(Lnet/minecraft/client/gui/Font;Ljava/lang/String;IIIZ)V",
                     "text(Lnet/minecraft/client/gui/Font;Lnet/minecraft/util/FormattedCharSequence;IIIZ)V",
-                    "text(Lnet/minecraft/client/gui/Font;Lnet/minecraft/util/FormattedCharSequence;III)V"
-            }, at = @At("RETURN"), require = 4)
+                    "text(Lnet/minecraft/client/gui/Font;Lnet/minecraft/util/FormattedCharSequence;III)V",
+                    "textWithWordWrap(Lnet/minecraft/client/gui/Font;Lnet/minecraft/network/chat/FormattedText;IIIIZ)I"
+            }, at = @At("RETURN"), require = 5)
     private void simple_translate$leaveDraw(CallbackInfo ci) {
         GuiTranslationHelper.leaveDirectDraw();
     }
 
     @Inject(method = {
-                    "centeredText(Lnet/minecraft/client/gui/Font;Lnet/minecraft/network/chat/Component;III)V",
-                    "textWithWordWrap(Lnet/minecraft/client/gui/Font;Lnet/minecraft/network/chat/FormattedText;IIII)V"
-            }, at = @At("RETURN"), require = 2)
+                    "centeredText(Lnet/minecraft/client/gui/Font;Lnet/minecraft/network/chat/Component;III)V"
+            }, at = @At("RETURN"), require = 1)
     private void simple_translate$leaveVoidDraw(CallbackInfo ci) {
         GuiTranslationHelper.leaveDirectDraw();
     }

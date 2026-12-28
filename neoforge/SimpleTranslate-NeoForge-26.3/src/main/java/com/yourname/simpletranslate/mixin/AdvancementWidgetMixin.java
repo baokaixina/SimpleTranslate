@@ -18,9 +18,9 @@ import org.spongepowered.asm.mixin.Shadow;
 public abstract class AdvancementWidgetMixin {
     @Shadow @Final private AdvancementNode advancementNode;
 
-    @WrapMethod(method = "extractHover(Lnet/minecraft/client/gui/GuiGraphicsExtractor;IIFII)V", require = 1)
+    @WrapMethod(method = "extractHover(Lnet/minecraft/client/gui/GuiGraphicsExtractor;IIFIII)V", require = 1)
     private void simple_translate$drawAdvancementFrame(
-            GuiGraphicsExtractor graphics, int x, int y, float fade, int width, int height,
+            GuiGraphicsExtractor graphics, int p1, int p2, float p3, int p4, int p5, int p6,
             Operation<Void> original) {
         boolean frameStarted = false;
         if (ModConfig.GLOBAL_ENABLED.get() && ModConfig.CONTENT_ADVANCEMENT_ENABLED.get()
@@ -37,7 +37,7 @@ public abstract class AdvancementWidgetMixin {
             GuiTranslationHelper.beginCaptureSuppression();
         }
         try {
-            original.call(graphics, x, y, fade, width, height);
+            original.call(graphics, p1, p2, p3, p4, p5, p6);
         } finally {
             if (frameStarted) {
                 GuiTranslationHelper.endDetachedFrame(graphics);

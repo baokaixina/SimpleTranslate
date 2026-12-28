@@ -88,7 +88,7 @@ public class HoverTooltipMixin {
     }
 
     @Inject(
-            method = "tooltip(Lnet/minecraft/client/gui/Font;Ljava/util/List;IILnet/minecraft/client/gui/screens/inventory/tooltip/ClientTooltipPositioner;Lnet/minecraft/resources/Identifier;)V",
+            method = "tooltip(Lnet/minecraft/client/gui/Font;Ljava/util/List;IILnet/minecraft/client/gui/screens/inventory/tooltip/ClientTooltipPositioner;Lnet/minecraft/resources/Identifier;Z)V",
             at = @At("TAIL"),
             require = 0)
     private void simple_translate$renderPendingTranslationGlow(Font font,
@@ -96,6 +96,7 @@ public class HoverTooltipMixin {
                                                                int mouseX, int mouseY,
                                                                ClientTooltipPositioner positioner,
                                                                Identifier texture,
+                                                               boolean unused,
                                                                CallbackInfo ci) {
         if (!TooltipTranslationController.consumePendingGlow()) {
             return;
@@ -195,11 +196,12 @@ public class HoverTooltipMixin {
     }
 
     @WrapMethod(
-            method = "tooltip(Lnet/minecraft/client/gui/Font;Ljava/util/List;IILnet/minecraft/client/gui/screens/inventory/tooltip/ClientTooltipPositioner;Lnet/minecraft/resources/Identifier;)V",
+            method = "tooltip(Lnet/minecraft/client/gui/Font;Ljava/util/List;IILnet/minecraft/client/gui/screens/inventory/tooltip/ClientTooltipPositioner;Lnet/minecraft/resources/Identifier;Z)V",
             require = 1)
     private void simple_translate$renderItemTooltipFrame(
             Font font, List<ClientTooltipComponent> components, int mouseX, int mouseY,
-            ClientTooltipPositioner positioner, Identifier texture, Operation<Void> original) {
+            ClientTooltipPositioner positioner, Identifier texture, boolean unused,
+            Operation<Void> original) {
         boolean itemSubmission = simple_translate$pendingItemSubmission;
         String frameKey = simple_translate$pendingItemFrameKey;
         boolean request = simple_translate$pendingItemFrameRequest;
@@ -240,7 +242,7 @@ public class HoverTooltipMixin {
                 itemSubmission && itemFrameStarted && !hasSnapshot && (request || pending));
         simple_translate$clearPendingItemFrame();
         try {
-            original.call(font, components, mouseX, mouseY, positioner, texture);
+            original.call(font, components, mouseX, mouseY, positioner, texture, unused);
         } finally {
             if (itemFrameStarted) {
                 GuiTranslationHelper.endDetachedFrame((GuiGraphicsExtractor) (Object) this);
