@@ -70,9 +70,9 @@ Wynncraft、Wynntils、Patchouli、FTB Quests、Distant Horizons、Iceberg 和 L
 
 | 加载器 | Minecraft 版本 | 数量 |
 | --- | --- | ---: |
-| Fabric | 1.12.2、1.16.5、1.18.2、1.19.2–1.19.4、1.20–1.20.6、1.21–1.21.11、26.1、26.1.1、26.1.2、26.2 | 29 |
+| Fabric | 1.12.2、1.16.5、1.18.2、1.19.2–1.19.4、1.20–1.20.6、1.21–1.21.11、26.1、26.1.1、26.1.2、26.2、26.3 | 30 |
 | Forge | 1.12.2、1.16.5、1.18.2、1.19.2、1.20.1 | 5 |
-| NeoForge | 1.20.1–1.20.6、1.21–1.21.11、26.1、26.1.1、26.1.2、26.2 | 22 |
+| NeoForge | 1.20.1–1.20.6、1.21–1.21.11、26.1、26.1.1、26.1.2、26.2、26.3 | 23 |
 
 Fabric 1.12.2 是功能面较窄的 Legacy 版本；部分现代 GUI、文本组件和兼容功能只存在于较新的 Minecraft 版本。Wynncraft 专用功能仅随 Minecraft `>=1.21.4` 的目标提供。
 
@@ -122,9 +122,9 @@ Download the file that exactly matches both the Minecraft version and loader.
 
 | Loader | Minecraft versions | Count |
 | --- | --- | ---: |
-| Fabric | 1.12.2, 1.16.5, 1.18.2, 1.19.2–1.19.4, 1.20–1.20.6, 1.21–1.21.11, 26.1, 26.1.1, 26.1.2, 26.2 | 29 |
+| Fabric | 1.12.2, 1.16.5, 1.18.2, 1.19.2–1.19.4, 1.20–1.20.6, 1.21–1.21.11, 26.1, 26.1.1, 26.1.2, 26.2, 26.3 | 30 |
 | Forge | 1.12.2, 1.16.5, 1.18.2, 1.19.2, 1.20.1 | 5 |
-| NeoForge | 1.20.1–1.20.6, 1.21–1.21.11, 26.1, 26.1.1, 26.1.2, 26.2 | 22 |
+| NeoForge | 1.20.1–1.20.6, 1.21–1.21.11, 26.1, 26.1.1, 26.1.2, 26.2, 26.3 | 23 |
 
 Fabric 1.12.2 is a narrower Legacy build. Some modern GUI, text-component, and compatibility features only exist on newer Minecraft targets. Dedicated Wynncraft features are included only on Minecraft `>=1.21.4` targets.
 
