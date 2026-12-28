@@ -14,7 +14,9 @@ import net.minecraft.client.gui.components.ObjectSelectionList;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
-import org.lwjgl.util.tinyfd.TinyFileDialogs;
+import javax.swing.JFileChooser;
+import javax.swing.filechooser.FileNameExtensionFilter;
+import java.io.File;
 
 import java.nio.file.Path;
 import java.time.LocalDateTime;
@@ -303,14 +305,22 @@ public class CacheManagerScreen extends BaseSimpleTranslateScreen {
     }
 
     private Path chooseImportSource() {
-        String selectedFile = TinyFileDialogs.tinyfd_openFileDialog(
-                Component.translatable("screen.simple_translate.cache.import.dialog").getString(),
-                configDir().toString(),
-                null,
-                "Simple Translate Cache (*.zip, *.json)",
-                false);
-        if (selectedFile != null && !selectedFile.isBlank()) {
-            return Path.of(selectedFile);
+        try {
+            JFileChooser chooser = new JFileChooser();
+            chooser.setDialogTitle(Component.translatable("screen.simple_translate.cache.import.dialog").getString());
+            File initialDir = configDir().toFile();
+            if (initialDir.isDirectory()) {
+                chooser.setCurrentDirectory(initialDir);
+            }
+            chooser.setFileFilter(new FileNameExtensionFilter(
+                    "Simple Translate Cache (*.zip, *.json)", "zip", "json"));
+            chooser.setMultiSelectionEnabled(false);
+            if (chooser.showOpenDialog(null) == JFileChooser.APPROVE_OPTION
+                    && chooser.getSelectedFile() != null) {
+                return chooser.getSelectedFile().toPath();
+            }
+        } catch (Throwable t) {
+            SimpleTranslateMod.getLogger().warn("Could not open cache import file dialog", t);
         }
         return null;
     }
