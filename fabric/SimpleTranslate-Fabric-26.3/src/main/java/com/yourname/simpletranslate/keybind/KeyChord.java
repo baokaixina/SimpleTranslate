@@ -5,7 +5,7 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
-import org.lwjgl.glfw.GLFW;
+import com.yourname.simpletranslate.compat.Input26;
 
 import java.util.Locale;
 
@@ -45,8 +45,8 @@ public record KeyChord(InputType type, int code, int modifiers) {
     public boolean isPrimaryDown(Minecraft minecraft) {
         if (!isBound() || minecraft == null || minecraft.getWindow() == null) return false;
         return type == InputType.MOUSE
-                ? GLFW.glfwGetMouseButton(minecraft.getWindow().handle(), code) == GLFW.GLFW_PRESS
-                : InputConstants.isKeyDown(minecraft.getWindow(), code);
+                ? Input26.isMouseButtonDown(code)
+                : InputConstants.isKeyDown(code);
     }
 
     public boolean matchesKeyboardEvent(int keyCode, Minecraft minecraft) {
@@ -94,7 +94,7 @@ public record KeyChord(InputType type, int code, int modifiers) {
         if ((modifiers & ALT) != 0) result.append(Component.translatable("screen.simple_translate.shortcuts.modifier.alt")).append("+");
         if ((modifiers & SHIFT) != 0) result.append(Component.translatable("screen.simple_translate.shortcuts.modifier.shift")).append("+");
         try {
-            result.append((type == InputType.MOUSE ? InputConstants.Type.MOUSE : InputConstants.Type.KEYSYM)
+            result.append((type == InputType.MOUSE ? InputConstants.Type.MOUSE : InputConstants.Type.KEYBOARD)
                     .getOrCreate(code).getDisplayName());
         } catch (Throwable ignored) {
             result.append(Component.literal(type.id.toUpperCase(Locale.ROOT) + " " + code));
@@ -105,20 +105,20 @@ public record KeyChord(InputType type, int code, int modifiers) {
     public static int currentModifiers(Minecraft minecraft) {
         if (minecraft == null || minecraft.getWindow() == null) return 0;
         int mask = 0;
-        if (down(minecraft, GLFW.GLFW_KEY_LEFT_CONTROL) || down(minecraft, GLFW.GLFW_KEY_RIGHT_CONTROL)) mask |= CTRL;
-        if (down(minecraft, GLFW.GLFW_KEY_LEFT_ALT) || down(minecraft, GLFW.GLFW_KEY_RIGHT_ALT)) mask |= ALT;
-        if (down(minecraft, GLFW.GLFW_KEY_LEFT_SHIFT) || down(minecraft, GLFW.GLFW_KEY_RIGHT_SHIFT)) mask |= SHIFT;
+        if (down(minecraft, InputConstants.KEY_LCONTROL) || down(minecraft, InputConstants.KEY_RCONTROL)) mask |= CTRL;
+        if (down(minecraft, InputConstants.KEY_LALT) || down(minecraft, InputConstants.KEY_RALT)) mask |= ALT;
+        if (down(minecraft, InputConstants.KEY_LSHIFT) || down(minecraft, InputConstants.KEY_RSHIFT)) mask |= SHIFT;
         return mask;
     }
 
     public static boolean isModifierKey(int keyCode) {
-        return keyCode == GLFW.GLFW_KEY_LEFT_CONTROL || keyCode == GLFW.GLFW_KEY_RIGHT_CONTROL
-                || keyCode == GLFW.GLFW_KEY_LEFT_ALT || keyCode == GLFW.GLFW_KEY_RIGHT_ALT
-                || keyCode == GLFW.GLFW_KEY_LEFT_SHIFT || keyCode == GLFW.GLFW_KEY_RIGHT_SHIFT;
+        return keyCode == InputConstants.KEY_LCONTROL || keyCode == InputConstants.KEY_RCONTROL
+                || keyCode == InputConstants.KEY_LALT || keyCode == InputConstants.KEY_RALT
+                || keyCode == InputConstants.KEY_LSHIFT || keyCode == InputConstants.KEY_RSHIFT;
     }
 
     private static boolean down(Minecraft minecraft, int keyCode) {
-        return InputConstants.isKeyDown(minecraft.getWindow(), keyCode);
+        return InputConstants.isKeyDown(keyCode);
     }
 
     public enum InputType {

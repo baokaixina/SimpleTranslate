@@ -39,8 +39,8 @@ public final class ModKeyBindings {
             Identifier.fromNamespaceAndPath(SimpleTranslateMod.MODID, "general"));
     private static final KeyMapping OPEN_SETTINGS = new KeyMapping(
             "key.simple_translate.open_settings",
-            InputConstants.Type.KEYSYM,
-            org.lwjgl.glfw.GLFW.GLFW_KEY_U,
+            InputConstants.Type.KEYBOARD,
+            InputConstants.KEY_U,
             SIMPLE_TRANSLATE_CATEGORY);
     private static final EnumMap<ShortcutAction, ShortcutEdgeTracker> EDGES = new EnumMap<>(ShortcutAction.class);
     private static final EnumSet<ShortcutAction> EVENT_LATCH = EnumSet.noneOf(ShortcutAction.class);
@@ -226,7 +226,7 @@ public final class ModKeyBindings {
             return;
         }
         InputConstants.Type type = legacy.type() == KeyChord.InputType.MOUSE
-                ? InputConstants.Type.MOUSE : InputConstants.Type.KEYSYM;
+                ? InputConstants.Type.MOUSE : InputConstants.Type.KEYBOARD;
         OPEN_SETTINGS.setKey(type.getOrCreate(legacy.code()));
         KeyMapping.resetMapping();
     }

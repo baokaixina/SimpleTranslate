@@ -37,7 +37,7 @@ public abstract class BaseSimpleTranslateScreen extends Screen {
     }
 
     /**
-     * The current target delivers input through value objects.  Keep the small legacy
+     * 1.21.11 delivers input through value objects.  Keep the small legacy
      * overloads as a bridge so every settings screen can share the existing
      * layout code while Minecraft dispatches the real event exactly once.
      */
@@ -69,12 +69,12 @@ public abstract class BaseSimpleTranslateScreen extends Screen {
     }
 
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        return super.keyPressed(new KeyEvent(keyCode, scanCode, modifiers));
+        return super.keyPressed(new KeyEvent(scanCode, keyCode, modifiers));
     }
 
     @Override
     public boolean keyPressed(KeyEvent event) {
-        return keyPressed(event.key(), event.scancode(), event.modifiers());
+        return keyPressed(event.keycode(), event.key(), event.modifiers());
     }
 
     public boolean charTyped(char codePoint) {

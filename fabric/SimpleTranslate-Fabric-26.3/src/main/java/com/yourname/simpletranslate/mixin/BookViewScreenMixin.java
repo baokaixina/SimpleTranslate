@@ -16,7 +16,7 @@ import net.minecraft.client.gui.screens.inventory.BookViewScreen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.FormattedText;
-import org.lwjgl.glfw.GLFW;
+import com.yourname.simpletranslate.compat.Input26;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
@@ -211,8 +211,7 @@ public abstract class BookViewScreenMixin extends Screen {
 
     @Unique
     private void simple_translate$handleBookmarkMouse(double mouseX, double mouseY) {
-        long window = Minecraft.getInstance().getWindow().handle();
-        boolean down = GLFW.glfwGetMouseButton(window, GLFW.GLFW_MOUSE_BUTTON_LEFT) == GLFW.GLFW_PRESS;
+        boolean down = Input26.isLeftMouseDown();
         if (down && !simple_translate$bookmarkMouseDown
                 && simple_translate$isBookmarkVisible()
                 && simple_translate$isMouseOverBookmark(mouseX, mouseY)) {

@@ -10,7 +10,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.FormattedText;
-import org.lwjgl.glfw.GLFW;
+import com.yourname.simpletranslate.compat.Input26;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.InvocationHandler;
@@ -442,8 +442,7 @@ public final class ScholarBookBridge {
         if (minecraft == null || minecraft.getWindow() == null) {
             return;
         }
-        boolean down = GLFW.glfwGetMouseButton(
-                minecraft.getWindow().handle(), GLFW.GLFW_MOUSE_BUTTON_LEFT) == GLFW.GLFW_PRESS;
+        boolean down = Input26.isLeftMouseDown();
         if (down && !bookmarkMouseDown
                 && BookBookmarkControl.isMouseOverEdgeTab(
                         screen.width, screen.height, BOOK_WIDTH, BOOK_HEIGHT, reservedTop,
