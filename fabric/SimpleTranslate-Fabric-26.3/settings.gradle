@@ -6,5 +6,5 @@ pluginManagement {
     }
 }
 
-rootProject.name = "SimpleTranslate-Fabric-26.2"
+rootProject.name = "SimpleTranslate-Fabric-26.3"
 
